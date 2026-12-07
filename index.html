@@ -55,6 +55,8 @@
         <label><input type="checkbox" data-layer="fungi" checked><i class="dot fungi"></i>Fungi</label>
         <label><input type="checkbox" data-layer="medicinal" checked><i class="dot medicinal"></i>Medicinal</label>
         <label><input type="checkbox" data-layer="water" checked><i class="dot water"></i>Water</label>
+        <label class="land-key"><input type="checkbox" data-layer="land" checked>Land:
+          <i class="sw public"></i>Public <i class="sw restricted"></i>Restricted <i class="sw private"></i>Private <i class="sw unmapped"></i>Unmapped</label>
       </div>
       <button type="button" id="clearFocus" class="clear-focus" hidden>Show everything ✕</button>
     </div>
@@ -72,6 +74,7 @@
         <div>
           <strong id="areaName"></strong>
           <span id="areaMeta" class="muted"></span>
+          <span id="landHere" class="land-here" hidden></span>
         </div>
         <button type="button" id="saveBtn" class="btn">⬇ Save for offline</button>
       </div>
@@ -85,6 +88,7 @@
           <option value="name">A–Z</option>
         </select>
         <label class="check"><input type="checkbox" id="safeOnly"> Lower-risk only</label>
+        <label class="check"><input type="checkbox" id="publicOnly"> Public land only</label>
       </div>
 
       <div id="tabContent" class="tab-content" role="tabpanel"></div>
@@ -118,7 +122,7 @@
         <li>Some plants and fungi have <strong>deadly lookalikes</strong>. Each entry lists them. Confirm every feature, and if in doubt, leave it out.</li>
         <li><strong>Treat all wild water.</strong> Boil it (1 minute at a rolling boil; 3 minutes above 2,000 m / 6,500 ft) or use a filter plus purification tablets. Even clear springs can carry parasites.</li>
         <li>Medicinal notes describe traditional uses, not medical advice. Check for interactions, pregnancy and allergies.</li>
-        <li>Respect private land, protected areas and local foraging laws. Take no more than 10% of a patch.</li>
+        <li><strong>Land access is a guide, not legal advice.</strong> Unmapped land should be treated as private: ask permission. Public land can still ban foraging (many national parks and nature reserves do), so check local rules. Take no more than 10% of a patch.</li>
       </ul>
       <div class="dialog-actions">
         <button type="button" class="btn primary" id="safetyOk">I understand</button>
@@ -130,7 +134,8 @@
 
   <footer class="foot">
     Observations &amp; photos: <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a> contributors (photo licences shown per image).
-    Water &amp; map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.
+    Water, land &amp; map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.
+    US land access: <a href="https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview" target="_blank" rel="noopener">PAD-US</a> (USGS).
     <button type="button" class="linkish" id="safetyAgain">Safety notes</button>
   </footer>
 

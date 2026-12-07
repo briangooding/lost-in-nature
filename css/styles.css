@@ -251,3 +251,22 @@ html, body { overflow-x: hidden; }
   .tabs button { padding: 12px 9px 10px; font-size: 13px; }
   .thumb { width: 72px; height: 72px; }
 }
+
+/* ── Land access ── */
+:root { --land-public: #2e7d32; --land-restricted: #b86e00; --land-private: #c62828; --land-unmapped: #6b6b6b; }
+@media (prefers-color-scheme: dark) { :root { --land-public: #7cc373; --land-restricted: #f3b04f; --land-private: #ff8a80; --land-unmapped: #b0b0b0; } }
+.badge.land-public { background: color-mix(in srgb, var(--land-public) 16%, transparent); color: var(--land-public); }
+.badge.land-restricted { background: color-mix(in srgb, var(--land-restricted) 16%, transparent); color: var(--land-restricted); }
+.badge.land-private { background: color-mix(in srgb, var(--land-private) 14%, transparent); color: var(--land-private); }
+.badge.land-unmapped { background: var(--surface-2); color: var(--land-unmapped); border: 1px dashed var(--land-unmapped); }
+.land-key { flex-basis: 100%; gap: 4px !important; }
+.sw { width: 12px; height: 10px; border-radius: 2px; display: inline-block; margin-left: 4px; border: 1px solid; }
+.sw.public { background: rgba(46,125,50,.35); border-color: #2e7d32; }
+.sw.restricted { background: rgba(224,142,11,.35); border-color: #e08e0b; }
+.sw.private { background: rgba(198,40,40,.25); border-color: #c62828; }
+.sw.unmapped { background: transparent; border: 1px dashed #8a8a8a; }
+.land-here { display: inline-block; margin-top: 4px; font-size: 12.5px; padding: 2px 8px; border-radius: 99px; border-left: 4px solid; background: var(--surface); }
+.land-here.land-public { border-color: var(--land-public); }
+.land-here.land-restricted { border-color: var(--land-restricted); }
+.land-here.land-private { border-color: var(--land-private); }
+.land-here.land-unmapped { border-color: var(--land-unmapped); }

@@ -10,6 +10,7 @@ It has no backend and no build step, and needs no API keys: just static files yo
 - **Automatic scan:** as soon as you set a location (search result, coordinates, map tap, dragging the pin, My location) or change the radius, the app scans that circle. Rapid taps are combined into one scan, and **Rescan** repeats it. It pulls real records:
   - 🌿 **Edible**, 🍄 **Fungi** and 🌼 **Medicinal** tabs: research-grade [iNaturalist](https://www.inaturalist.org) sightings, matched against a curated guide of ~100 species. Each card has a photo, the parts used, season, preparation, medicinal uses, **dangerous lookalikes**, a risk rating, how many times it has been recorded here, and the nearest sighting (distance and compass direction).
   - 💧 **Water:** taps, springs, wells, streams, rivers and lakes mapped in [OpenStreetMap](https://www.openstreetmap.org), each with a *drinkable-source likelihood* score (a mapped tap scores higher than a spring, which beats a stream, then a lake, then a pond). Seasonal, disused, private or "not drinkable" tags lower the score. The tab also lists water-loving plants recorded nearby, treatment advice, and tips for finding water where nothing is mapped.
+- **Public or private land:** a colour-coded land layer (🟢 public, 🟠 restricted, 🔴 private, ⚪ not mapped, so assume private). Every sighting and water source gets a land badge; cards point to the nearest sighting *on public land*; **Public land only** filters everything; and with GPS on, the app shows what land you're standing on. Data comes from OpenStreetMap worldwide (parks, reserves, national parks, common land, ownership and access tags, farms, housing and industry), plus the USGS [PAD-US](https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview) public-access database in the US. Where areas overlap, the smallest one wins, so a private inholding inside a national forest counts as private.
 - **Map:** colour-coded sightings and water. **Show on map** zooms to one species or source.
 - **Save for offline:** stores the findings, photos and map tiles on your device. With no connection the app opens straight to your saved area, and GPS still works, so distances and directions are measured from where you're standing.
 
@@ -44,7 +45,7 @@ In the repository, go to **Settings → Pages → Build and deployment**, choose
 
 ## ⚠ Safety
 
-Never eat a wild plant or fungus based on this app alone; several have deadly lookalikes, which every card lists. Treat all wild water (boil it, or filter plus disinfect). Medicinal notes describe traditional uses, not medical advice.
+Land access is a guide, not legal advice: public land can still ban foraging (many national parks do). Never eat a wild plant or fungus based on this app alone; several have deadly lookalikes, which every card lists. Treat all wild water (boil it, or filter plus disinfect). Medicinal notes describe traditional uses, not medical advice.
 
 ## Files
 

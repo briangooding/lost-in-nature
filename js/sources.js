@@ -39,14 +39,24 @@ window.Geo = (() => {
 
 window.Sources = (() => {
   const INAT = "https://api.inaturalist.org";
-  const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+  // Public Overpass servers, tried in order when one is busy or failing
+  const OVERPASS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  ];
   const NOMINATIM = "https://nominatim.openstreetmap.org/search";
   const PLANTAE = 47126, FUNGI = 47170;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function getJson(url, tries = 3) {
+  // One scan at a time: starting a new scan aborts the previous scan's requests.
+  let ctrl = null;
+  function newScan() { ctrl?.abort(); ctrl = new AbortController(); return ctrl.signal; }
+  const sig = () => ctrl?.signal;
+
+  async function getJson(url, tries = 3, signal = sig()) {
     for (let i = 0; i < tries; i++) {
-      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const res = await fetch(url, { headers: { Accept: "application/json" }, signal });
       if (res.ok) return res.json();
       // iNaturalist rate-limits bursts; back off and retry
       if (res.status === 429 || res.status >= 500) { await sleep(1500 * (i + 1)); continue; }
@@ -56,6 +66,39 @@ window.Sources = (() => {
   }
 
   const qs = (o) => new URLSearchParams(o).toString();
+
+  /**
+   * Run an Overpass query. Servers sometimes answer with an XML/HTML error page
+   * (busy, rate-limited, timed out) instead of JSON, so read the body as text,
+   * turn error pages into a readable message, and move on to the next server.
+   */
+  async function overpass(q) {
+    const errors = [];
+    for (const url of OVERPASS) {
+      const host = new URL(url).host;
+      try {
+        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), signal: sig(),
+          headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+        const text = await res.text();
+        let data = null;
+        try { data = JSON.parse(text); } catch { /* not JSON: an error page */ }
+        if (data && res.ok) {
+          // runtime errors (timeout, out of memory) arrive as JSON with a "remark"
+          if (data.remark && /error/i.test(data.remark) && !(data.elements || []).length) throw new Error(data.remark.replace(/^runtime error:\s*/i, ""));
+          return data;
+        }
+        const msg = (text.match(/<strong[^>]*>\s*Error\s*<\/strong>\s*:?\s*([^<]+)/i)?.[1] || "").trim();
+        if (res.status === 429 || /rate_limited|too many/i.test(text)) throw new Error("busy (rate-limited)");
+        if (res.status === 504 || /timeout|timed out/i.test(msg)) throw new Error("timed out");
+        throw new Error(msg || `answered ${res.status}`);
+      } catch (e) {
+        if (e.name === "AbortError") throw e;
+        errors.push(`${host}: ${e.message}`);
+        await sleep(600);
+      }
+    }
+    throw new Error("map servers are busy, try Rescan in a minute (" + errors.join("; ") + ")");
+  }
 
   /** Which curated species have been observed inside the circle? */
   async function inatSpecies(c, radiusKm, onStep) {
@@ -199,19 +242,10 @@ window.Sources = (() => {
   way${a}[waterway~"^(river|stream|brook|canal)$"];
   way${a}[natural=water];
 )->.lines;
-.pts out center tags 1500;
+.pts out tags center 1500;
 .lines out tags geom(${b.s.toFixed(5)},${b.w.toFixed(5)},${b.n.toFixed(5)},${b.e.toFixed(5)}) 2500;`;
 
-    let data, lastErr;
-    for (const url of OVERPASS) {
-      try {
-        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
-        if (!res.ok) throw new Error(`Overpass answered ${res.status}`);
-        data = await res.json();
-        break;
-      } catch (e) { lastErr = e; }
-    }
-    if (!data) throw lastErr || new Error("Water lookup failed");
+    const data = await overpass(q);
 
     const items = [];
     const groups = new Map(); // merge named rivers/streams/lakes split into many ways
@@ -240,8 +274,199 @@ window.Sources = (() => {
     return items;
   }
 
+  // ───────────── Land access (public / restricted / private) ─────────────
+  // Classes: "public" (open to the public), "restricted" (permit, seasonal, closed,
+  // military), "private". Anything not covered by a polygon is "unmapped".
+  const PUBLIC_OWN = ["public", "national", "state", "municipal", "county", "federal", "community", "government", "crown"];
+  const PRIVATE_USE = {
+    farmland: "Farmland", farmyard: "Farmyard", residential: "Residential", orchard: "Orchard", vineyard: "Vineyard",
+    industrial: "Industrial", commercial: "Commercial", retail: "Retail", allotments: "Allotments",
+    greenhouse_horticulture: "Greenhouses", quarry: "Quarry",
+  };
+
+  function classifyLand(t) {
+    const own = (t.ownership || "").toLowerCase();
+    const acc = (t.access || "").toLowerCase();
+    const isProtected = t.boundary === "protected_area" || t.boundary === "national_park" || t.leisure === "nature_reserve";
+    const isPark = ["park", "common", "recreation_ground"].includes(t.leisure) || t.landuse === "recreation_ground";
+    const publicOwned = PUBLIC_OWN.includes(own);
+    if (t.landuse === "military" || t.military) return { cls: "restricted", label: "Military land" };
+    if (acc === "private" || acc === "no")
+      return publicOwned || isProtected || isPark ? { cls: "restricted", label: "Public land, no public access" } : { cls: "private", label: "Private, no access" };
+    if (own === "private")
+      return isProtected || isPark || acc === "yes" || acc === "permissive"
+        ? { cls: "public", label: "Privately owned, open to the public" } : { cls: "private", label: "Private land" };
+    if (isProtected) return { cls: "public", label: t.boundary === "national_park" ? "National park" : (t.protection_title || "Protected area") };
+    if (isPark) return { cls: "public", label: t.leisure === "common" ? "Common land" : "Public park" };
+    if (publicOwned) return { cls: "public", label: "Public land" };
+    if (PRIVATE_USE[t.landuse]) return { cls: "private", label: PRIVATE_USE[t.landuse] + " (private)" };
+    return null;
+  }
+
+  /** Join relation member ways into closed rings (they arrive as separate segments). */
+  function assembleRings(ways) {
+    const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+    const pool = ways.filter((w) => w.length > 1).map((w) => w.slice());
+    const rings = [];
+    while (pool.length) {
+      let ring = pool.shift();
+      for (let guard = 0; !same(ring[0], ring[ring.length - 1]) && guard < 5000; guard++) {
+        const end = ring[ring.length - 1], start = ring[0];
+        const i = pool.findIndex((w) => same(w[0], end) || same(w[w.length - 1], end) || same(w[0], start) || same(w[w.length - 1], start));
+        if (i < 0) break;
+        const w = pool.splice(i, 1)[0];
+        if (same(w[0], end)) ring = ring.concat(w.slice(1));
+        else if (same(w[w.length - 1], end)) ring = ring.concat(w.slice(0, -1).reverse());
+        else if (same(w[w.length - 1], start)) ring = w.slice(0, -1).concat(ring);
+        else ring = w.slice(1).reverse().concat(ring);
+      }
+      if (ring.length >= 4) rings.push(ring);
+    }
+    return rings;
+  }
+
+  function makePoly(id, name, info, owner, src, rings) {
+    rings = rings.map((r) => thin(r.map(([a, b]) => [+a.toFixed(5), +b.toFixed(5)]), 400)).filter((r) => r.length >= 4);
+    if (!rings.length) return null;
+    let s = 90, n = -90, w = 180, e = -180, area = 0;
+    for (const r of rings) {
+      for (const [la, ln] of r) { if (la < s) s = la; if (la > n) n = la; if (ln < w) w = ln; if (ln > e) e = ln; }
+      let a = 0;
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][1] + r[i][1]) * (r[j][0] - r[i][0]);
+      area += Math.abs(a / 2);
+    }
+    return { id, name, cls: info.cls, label: info.label, owner, src, rings, bb: [s, w, n, e], area };
+  }
+
+  async function landOsm(c, radiusKm) {
+    const a = `(around:${Math.round(radiusKm * 1000)},${c.lat},${c.lng})`;
+    const q = `[out:json][timeout:120][maxsize:400000000];
+(
+  wr${a}[boundary~"^(protected_area|national_park)$"];
+  wr${a}[leisure~"^(nature_reserve|park|common|recreation_ground)$"];
+  wr${a}[landuse~"^(military|recreation_ground)$"];
+  wr${a}[ownership];
+  wr${a}[access~"^(private|no)$"][!highway][!building][!barrier];
+)->.pub;
+(
+  wr${a}[landuse~"^(${Object.keys(PRIVATE_USE).join("|")})$"];
+) ->.priv;
+.pub out geom;
+.priv out geom 4000;`;
+    const data = await overpass(q);
+    const polys = [];
+    const seen = new Set();
+    for (const el of data.elements || []) {
+      const key = `${el.type}/${el.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const t = el.tags || {};
+      const info = classifyLand(t);
+      if (!info) continue;
+      let rings = [];
+      const pts = (g) => (g || []).filter(Boolean).map((p) => [p.lat, p.lon]);
+      if (el.type === "way" && el.geometry) rings = [pts(el.geometry)];
+      else if (el.type === "relation" && el.members) rings = assembleRings(el.members.filter((m) => m.type === "way" && m.geometry).map((m) => pts(m.geometry)));
+      const p = makePoly(key, t.name || "", info, t.operator || t.owner || "", "OpenStreetMap", rings);
+      if (p) polys.push(p);
+    }
+    return polys;
+  }
+
+  // US only: PAD-US (USGS Protected Areas Database) public-access layer. Much more
+  // complete than OSM for federal land such as BLM and national forests.
+  const PADUS = "https://services.arcgis.com/v01gqwM5QqNysAAi/ArcGIS/rest/services/Public_Access/FeatureServer/0/query";
+  const MANAGERS = { USFS: "US Forest Service", BLM: "Bureau of Land Management", NPS: "National Park Service", FWS: "US Fish & Wildlife Service",
+    BOR: "Bureau of Reclamation", USACE: "US Army Corps of Engineers", DOD: "Dept. of Defense", TVA: "Tennessee Valley Authority",
+    SDNR: "State natural resources agency", SPR: "State parks", SFW: "State fish & wildlife", SLB: "State land board", CITY: "City", CNTY: "County", PVT: "Private", NGO: "Non-profit" };
+  const inUS = (c) => (c.lat > 24 && c.lat < 50 && c.lng > -125 && c.lng < -66) || (c.lat > 51 && c.lat < 72 && (c.lng < -129 || c.lng > 170))
+    || (c.lat > 18 && c.lat < 23 && c.lng > -161 && c.lng < -154) || (c.lat > 17.5 && c.lat < 18.7 && c.lng > -67.5 && c.lng < -65);
+
+  function classifyPadus(props) {
+    const p = {};
+    for (const k in props) p[k.toLowerCase()] = props[k];
+    const accRaw = String(p.pub_access ?? "").trim();
+    const acc = /^o/i.test(accRaw) ? "OA" : /^r/i.test(accRaw) ? "RA" : /^(x|c)/i.test(accRaw) ? "XA" : "UK";
+    const mtype = String(p.mang_type ?? "");
+    const isPrivate = /^(pvt|priv)/i.test(mtype);
+    const mgr = String(p.mang_name ?? "");
+    const owner = MANAGERS[mgr] || mgr;
+    let info;
+    if (acc === "OA") info = { cls: "public", label: isPrivate ? "Privately owned, open to the public" : "Public land, open access" };
+    else if (acc === "RA") info = { cls: "restricted", label: "Restricted access (permit or seasonal)" };
+    else if (acc === "XA") info = { cls: "restricted", label: "Closed to the public" };
+    else info = isPrivate ? { cls: "private", label: "Private land" } : { cls: "restricted", label: "Public land, access unknown" };
+    return { info, owner, name: p.unit_nm || p.loc_nm || "" };
+  }
+
+  async function landPadus(c, radiusKm) {
+    const b = window.Geo.bbox(c, radiusKm);
+    const polys = [];
+    for (let page = 0; page < 3; page++) {
+      const params = {
+        where: "1=1", geometry: `${b.w},${b.s},${b.e},${b.n}`, geometryType: "esriGeometryEnvelope", inSR: 4326, outSR: 4326,
+        spatialRel: "esriSpatialRelIntersects", outFields: "*", returnGeometry: true, maxAllowableOffset: 0.0003,
+        resultRecordCount: 1000, resultOffset: page * 1000,
+      };
+      let feats, more = false;
+      try {
+        const d = await getJson(`${PADUS}?` + qs({ ...params, f: "geojson" }), 2);
+        if (d.error) throw new Error(d.error.message);
+        feats = (d.features || []).map((f) => ({ props: f.properties || {}, rings: geoRings(f.geometry) }));
+        more = !!(d.exceededTransferLimit || d.properties?.exceededTransferLimit);
+      } catch {
+        const d = await getJson(`${PADUS}?` + qs({ ...params, f: "json" }), 2); // Esri JSON fallback
+        if (d.error) throw new Error(d.error.message);
+        feats = (d.features || []).map((f) => ({ props: f.attributes || {}, rings: (f.geometry?.rings || []).map((r) => r.map(([x, y]) => [y, x])) }));
+        more = !!d.exceededTransferLimit;
+      }
+      feats.forEach((f, i) => {
+        const { info, owner, name } = classifyPadus(f.props);
+        const p = makePoly(`padus/${page}-${i}`, name, info, owner, "PAD-US (USGS)", f.rings);
+        if (p) polys.push(p);
+      });
+      if (!more) break;
+    }
+    return polys;
+  }
+  function geoRings(g) {
+    if (!g) return [];
+    const flip = (r) => r.map(([x, y]) => [y, x]);
+    if (g.type === "Polygon") return g.coordinates.map(flip);
+    if (g.type === "MultiPolygon") return g.coordinates.flat().map(flip);
+    return [];
+  }
+
+  async function land(c, radiusKm, onStep) {
+    onStep?.("Checking public & private land…");
+    const jobs = [landOsm(c, radiusKm)];
+    if (inUS(c)) jobs.push(landPadus(c, radiusKm));
+    const results = await Promise.allSettled(jobs);
+    const polys = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    const failed = results.filter((r) => r.status === "rejected").map((r) => r.reason?.message || "failed");
+    if (!polys.length && failed.length) throw new Error(failed.join("; "));
+    return { polys, sources: [...new Set(polys.map((p) => p.src))], padus: inUS(c) };
+  }
+
+  /** Land class at a point: the smallest polygon containing it wins (most specific). */
+  function landAt(polys, lat, lng) {
+    let best = null;
+    for (const p of polys) {
+      const [s, w, n, e] = p.bb;
+      if (lat < s || lat > n || lng < w || lng > e) continue;
+      if (best && p.area >= best.area) continue;
+      let inside = false; // even-odd rule across all rings handles holes
+      for (const r of p.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const [yi, xi] = r[i], [yj, xj] = r[j];
+        if ((yi > lat) !== (yj > lat) && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      if (inside) best = p;
+    }
+    return best;
+  }
+
   async function geocode(q) {
-    const data = await getJson(`${NOMINATIM}?` + qs({ format: "jsonv2", q, limit: 6 }), 1);
+    const data = await getJson(`${NOMINATIM}?` + qs({ format: "jsonv2", q, limit: 6 }), 1, undefined);
     return data.map((d) => ({ name: d.display_name, lat: +d.lat, lng: +d.lon }));
   }
 
@@ -274,5 +499,5 @@ window.Sources = (() => {
     return { urls, maxZoom: maxZ };
   }
 
-  return { inatSpecies, inatObservations, water, geocode, tileUrls, TILE_URL, WATER_TYPES };
+  return { newScan, inatSpecies, inatObservations, water, land, landAt, classifyLand, classifyPadus, geocode, tileUrls, TILE_URL, WATER_TYPES };
 })();
