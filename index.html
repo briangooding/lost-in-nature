@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Lost in Nature — wild food, water &amp; medicine finder</title>
   <meta name="description" content="Find edible plants, fungi, insects, medicinal herbs and likely drinking water around any location. Save areas for offline use.">
-  <meta name="theme-color" content="#2f4a32">
+  <meta name="theme-color" content="#e8f5e9">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -51,13 +51,28 @@
     <div class="map-wrap">
       <div id="map" aria-label="Map"></div>
       <div class="legend" id="legend">
-        <label><input type="checkbox" data-layer="edible" checked><i class="dot edible"></i>Edible plants</label>
-        <label><input type="checkbox" data-layer="fungi" checked><i class="dot fungi"></i>Fungi</label>
-        <label><input type="checkbox" data-layer="insects" checked><i class="dot insects"></i>Insects</label>
-        <label><input type="checkbox" data-layer="medicinal" checked><i class="dot medicinal"></i>Medicinal</label>
-        <label><input type="checkbox" data-layer="water" checked><i class="dot water"></i>Water</label>
-        <label class="land-key"><input type="checkbox" data-layer="land" checked>Land:
-          <i class="sw public"></i>Public <i class="sw restricted"></i>Restricted <i class="sw private"></i>Private <i class="sw unmapped"></i>Unmapped</label>
+        <button type="button" class="legend-toggle" id="legendToggle" aria-expanded="true" aria-controls="legendBody">Key <span aria-hidden="true">▾</span></button>
+        <div class="legend-body" id="legendBody">
+          <div class="legend-group">
+            <div class="legend-title">Finds</div>
+            <div class="legend-items">
+              <label><input type="checkbox" data-layer="edible" checked><i class="dot edible"></i>Edible plants</label>
+              <label><input type="checkbox" data-layer="fungi" checked><i class="dot fungi"></i>Fungi</label>
+              <label><input type="checkbox" data-layer="insects" checked><i class="dot insects"></i>Insects</label>
+              <label><input type="checkbox" data-layer="medicinal" checked><i class="dot medicinal"></i>Medicinal</label>
+              <label><input type="checkbox" data-layer="water" checked><i class="dot water"></i>Water</label>
+            </div>
+          </div>
+          <div class="legend-group">
+            <label class="legend-title"><input type="checkbox" data-layer="land" checked>Land access</label>
+            <div class="legend-items">
+              <span class="key"><i class="sw public"></i>Public</span>
+              <span class="key"><i class="sw restricted"></i>Restricted</span>
+              <span class="key"><i class="sw private"></i>Private</span>
+              <span class="key"><i class="sw unmapped"></i>Unmapped (assume private)</span>
+            </div>
+          </div>
+        </div>
       </div>
       <button type="button" id="clearFocus" class="clear-focus" hidden>Show everything ✕</button>
     </div>

@@ -131,7 +131,7 @@
       centerMarker = L.marker(ll, { draggable: true, title: "Search centre" }).addTo(map);
       centerMarker.on("dragend", () => { const p = centerMarker.getLatLng(); setCenter({ lat: p.lat, lng: p.lng }, ""); });
     } else centerMarker.setLatLng(ll);
-    if (!radiusCircle) radiusCircle = L.circle(ll, { radius: state.radiusKm * 1000, color: "#2f4a32", weight: 2, fillOpacity: 0.04, dashArray: "6 6", interactive: false }).addTo(map);
+    if (!radiusCircle) radiusCircle = L.circle(ll, { radius: state.radiusKm * 1000, color: "#4caf50", weight: 2, fillOpacity: 0.04, dashArray: "6 6", interactive: false }).addTo(map);
     else { radiusCircle.setLatLng(ll); radiusCircle.setRadius(state.radiusKm * 1000); }
   }
 
@@ -457,6 +457,15 @@
   $("#sortSelect").addEventListener("change", (e) => { state.sort = e.target.value; render(); });
   $("#safeOnly").addEventListener("change", (e) => { state.safeOnly = e.target.checked; render(); });
   $("#publicOnly").addEventListener("change", (e) => { state.publicOnly = e.target.checked; drawFindings(); render(); });
+  // Key: open on larger screens, collapsed on phones so it doesn't cover the small map
+  const legend = $("#legend");
+  const setLegend = (open) => { legend.classList.toggle("collapsed", !open); $("#legendToggle").setAttribute("aria-expanded", String(open)); };
+  setLegend(localStorage.getItem("lin-key") ? localStorage.getItem("lin-key") === "open" : window.innerWidth >= 600);
+  $("#legendToggle").addEventListener("click", () => {
+    const open = legend.classList.contains("collapsed");
+    setLegend(open);
+    localStorage.setItem("lin-key", open ? "open" : "closed");
+  });
   $$("#legend input").forEach((cb) => cb.addEventListener("change", () => {
     state.layers[cb.dataset.layer] = cb.checked;
     if (cb.dataset.layer === "land") drawLand(); else drawFindings();
