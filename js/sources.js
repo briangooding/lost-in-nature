@@ -81,12 +81,13 @@ window.Sources = (() => {
    * (busy, rate-limited, timed out) instead of JSON, so read the body as text,
    * turn error pages into a readable message, and move on to the next server.
    */
-  async function overpass(q) {
+  async function overpass(q, start = 0, signal = sig()) {
     const errors = [];
-    for (const url of OVERPASS) {
+    const order = OVERPASS.slice(start).concat(OVERPASS.slice(0, start));
+    for (const url of order) {
       const host = new URL(url).host;
       try {
-        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), signal: sig(),
+        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), signal,
           headers: { "Content-Type": "application/x-www-form-urlencoded" } });
         const text = await res.text();
         let data = null;
@@ -110,12 +111,13 @@ window.Sources = (() => {
   }
 
   /** Which curated species have been observed inside the circle? */
-  async function inatSpecies(c, radiusKm, onStep) {
+  async function inatSpecies(c, radiusKm, onStep, onPartial) {
     const out = [];
     // Insects get their own query: they're recorded in such numbers that they'd
-    // crowd plants and fungi out of a combined, count-sorted result.
+    // crowd plants and fungi out of a combined, count-sorted result. The two run
+    // side by side, and each page is shown as soon as it arrives.
     const groups = [{ ids: `${PLANTAE},${FUNGI}`, pages: 4, what: "plant & fungus" }, { ids: `${INSECTA}`, pages: 2, what: "insect" }];
-    for (const g of groups) {
+    await Promise.all(groups.map(async (g) => {
       for (let page = 1; page <= g.pages; page++) {
         onStep?.(`Checking ${g.what} records (page ${page})…`);
         const data = await getJson(`${INAT}/v1/observations/species_counts?` + qs({
@@ -124,9 +126,14 @@ window.Sources = (() => {
           per_page: 500, page,
         }));
         out.push(...data.results);
+        onPartial?.(toTaxa(out));
         if (data.results.length < 500) break;
       }
-    }
+    }));
+    return toTaxa(out);
+  }
+
+  function toTaxa(out) {
     const taxa = [];
     const seen = new Set();
     for (const r of out) {
@@ -145,7 +152,7 @@ window.Sources = (() => {
   }
 
   /** Exact sighting locations for the matched taxa (for the map and distances). */
-  async function inatObservations(c, radiusKm, taxonIds, onStep, MAX = 2000) {
+  async function inatObservations(c, radiusKm, taxonIds, onStep, MAX = 2000, onPartial) {
     const obs = [];
     const seen = new Set();
     const chunks = [];
@@ -173,6 +180,7 @@ window.Sources = (() => {
           const [lng, lat] = o.geojson.coordinates;
           obs.push({ id: o.id, lat: +lat.toFixed(5), lng: +lng.toFixed(5), t: o.taxon.id, d: o.observed_on || "", o: !!o.obscured });
         }
+        onPartial?.(obs.slice());
         if (results.length < 200) break;
       }
     }
@@ -259,7 +267,7 @@ window.Sources = (() => {
 .pts out tags center 1500;
 .lines out tags geom(${b.s.toFixed(5)},${b.w.toFixed(5)},${b.n.toFixed(5)},${b.e.toFixed(5)}) 2500;`;
 
-    const data = await overpass(q);
+    const data = await overpass(q, 0);
 
     const items = [];
     const groups = new Map(); // merge named rivers/streams/lakes split into many ways
@@ -367,7 +375,7 @@ window.Sources = (() => {
 ) ->.priv;
 .pub out geom;
 .priv out geom 4000;`;
-    const data = await overpass(q);
+    const data = await overpass(q, 1); // a different server from the water query, so both run at once
     const polys = [];
     const seen = new Set();
     for (const el of data.elements || []) {
@@ -550,6 +558,124 @@ window.Sources = (() => {
       .slice(0, 25);
   }
 
+  // ───────────── GBIF: a second species source ─────────────
+  // GBIF pools records from hundreds of sources: museum and herbarium specimens,
+  // government surveys, Pl@ntNet, Mushroom Observer, Observation.org and more.
+  // It also republishes iNaturalist; those copies are skipped (already counted).
+  const GBIF = "https://api.gbif.org/v1/occurrence/search";
+  const INAT_DATASET = "50c9509d-22c7-4a22-a47d-8c48425ef4a7";
+  const GBIF_GROUPS = [{ key: 6, pages: 3, what: "plant" }, { key: 5, pages: 2, what: "fungus" }, { key: 216, pages: 2, what: "insect" }];
+  const BASIS = { PRESERVED_SPECIMEN: "specimen", LIVING_SPECIMEN: "specimen", HUMAN_OBSERVATION: "observation",
+    MACHINE_OBSERVATION: "observation", MATERIAL_SAMPLE: "sample", OCCURRENCE: "record" };
+
+  async function gbif(c, radiusKm, onStep) {
+    const b = window.Geo.bbox(c, radiusKm);
+    const records = [];
+    await Promise.all(GBIF_GROUPS.map(async (g) => {
+      for (let page = 0; page < g.pages; page++) {
+        onStep?.(`Checking GBIF ${g.what} records…`);
+        const d = await getJson(`${GBIF}?` + qs({
+          taxonKey: g.key, decimalLatitude: `${b.s.toFixed(4)},${b.n.toFixed(4)}`, decimalLongitude: `${b.w.toFixed(4)},${b.e.toFixed(4)}`,
+          hasCoordinate: true, hasGeospatialIssue: false, occurrenceStatus: "PRESENT", limit: 300, offset: page * 300,
+        }), 2);
+        records.push(...(d.results || []));
+        if (d.endOfRecords || (d.results || []).length < 300) break;
+      }
+    }));
+    const taxa = new Map(), obs = [];
+    for (const r of records) {
+      if (r.datasetKey === INAT_DATASET || /inaturalist/i.test(r.institutionCode || "")) continue;
+      if (r.decimalLatitude == null || r.decimalLongitude == null) continue;
+      if (r.year && r.year < 1950) continue;                          // too old to say much about today
+      if ((r.coordinateUncertaintyInMeters || 0) > 5000) continue;    // location too vague
+      const p = { lat: r.decimalLatitude, lng: r.decimalLongitude };
+      if (window.Geo.distKm(c, p) > radiusKm) continue;               // bbox corners lie outside the circle
+      const name = r.species || r.scientificName?.split(" ").slice(0, 2).join(" ");
+      const entry = window.SPECIES_INDEX.match(name);
+      if (!entry) continue;
+      const id = "g:" + (r.speciesKey || name);
+      if (!taxa.has(id)) taxa.set(id, { id, name, common: r.vernacularName || "", count: 0, gbif: 0, sci: entry.sci, photo: null, basis: {}, gbifKey: r.speciesKey || null });
+      const t = taxa.get(id);
+      t.gbif++;
+      const kind = BASIS[r.basisOfRecord] || "record";
+      t.basis[kind] = (t.basis[kind] || 0) + 1;
+      const m = (r.media || []).find((x) => x.type === "StillImage" && /^https:/.test(x.identifier || ""));
+      if (!t.photo && m) t.photo = { url: m.identifier, attr: [m.rightsHolder || m.creator, m.license?.split("/").slice(-3, -1).join(" ")].filter(Boolean).join(", ") + " (via GBIF)" };
+      obs.push({ id: "g" + r.key, lat: +p.lat.toFixed(5), lng: +p.lng.toFixed(5), t: id, d: (r.eventDate || "").slice(0, 10),
+        src: "gbif", ds: r.datasetName || r.institutionCode || "", kind, gbifKey: r.key });
+    }
+    return { taxa: [...taxa.values()], obs };
+  }
+
+  /** Merge GBIF into iNaturalist results: same species share one entry, with both counts. */
+  function mergeSpecies(inatTaxa, inatObs, gb) {
+    const taxa = inatTaxa.map((t) => ({ ...t, gbif: 0 }));
+    const byName = new Map(taxa.map((t) => [t.name.toLowerCase(), t]));
+    const remap = new Map();
+    for (const g of gb.taxa) {
+      const ex = byName.get(g.name.toLowerCase());
+      if (ex) { ex.gbif = g.gbif; ex.basis = g.basis; if (!ex.photo) ex.photo = g.photo; remap.set(g.id, ex.id); }
+      else taxa.push({ ...g });
+    }
+    const obs = inatObs.concat(gb.obs.map((o) => (remap.has(o.t) ? { ...o, t: remap.get(o.t) } : o)));
+    return { taxa, obs };
+  }
+
+  // ───────────── Land: second-opinion verification at one spot ─────────────
+  const RANK = { public: 1, restricted: 2, private: 3 };
+  /** Combine source answers. When they disagree, the more restrictive one wins (safer). */
+  function combineLand(answers) {
+    const known = answers.filter((a) => a && a.cls);
+    if (!known.length) return { cls: "unmapped", agree: false, conflict: false, answers };
+    const worst = known.reduce((a, b) => (RANK[b.cls] > RANK[a.cls] ? b : a));
+    const conflict = known.some((a) => a.cls !== known[0].cls);
+    return { cls: worst.cls, poly: worst, agree: known.length > 1 && !conflict, conflict, answers };
+  }
+
+  /** Smallest polygon containing the point, separately for each source. */
+  function landAtBySource(polys, lat, lng) {
+    const out = {};
+    for (const src of new Set(polys.map((p) => p.src))) out[src] = landAt(polys.filter((p) => p.src === src), lat, lng);
+    return out;
+  }
+
+  /**
+   * Live check of one spot against full-detail data: OpenStreetMap areas that
+   * contain the point (not the simplified, capped outlines used for the map), and
+   * in the US the PAD-US record at that point.
+   */
+  async function verifyLand(lat, lng) {
+    const ctrl2 = new AbortController();
+    setTimeout(() => ctrl2.abort(), 30000);
+    const jobs = [(async () => {
+      const q = `[out:json][timeout:25];is_in(${lat},${lng})->.a;(way(pivot.a);rel(pivot.a););out tags bb;`;
+      const d = await overpass(q, 2, ctrl2.signal);
+      let best = null, bestArea = Infinity;
+      for (const el of d.elements || []) {
+        const info = classifyLand(el.tags || {});
+        if (!info) continue;
+        const bb = el.bounds;
+        const area = bb ? (bb.maxlat - bb.minlat) * (bb.maxlon - bb.minlon) : 1e9;
+        if (area < bestArea) { bestArea = area; best = { ...info, name: el.tags.name || "", owner: el.tags.operator || el.tags.owner || "" }; }
+      }
+      return { src: "OpenStreetMap", ...(best || { cls: null }) };
+    })()];
+    if (inUS({ lat, lng })) jobs.push((async () => {
+      const d = await getJson(`${PADUS}?` + qs({
+        geometry: `${lng},${lat}`, geometryType: "esriGeometryPoint", inSR: 4326, spatialRel: "esriSpatialRelIntersects",
+        outFields: "*", returnGeometry: false, f: "json",
+      }), 2, ctrl2.signal);
+      if (d.error) throw new Error(d.error.message);
+      const hits = (d.features || []).map((f) => classifyPadus(f.attributes || {}));
+      if (!hits.length) return { src: "PAD-US (USGS)", cls: null };
+      const worst = hits.reduce((a, b) => (RANK[b.info.cls] > RANK[a.info.cls] ? b : a));
+      return { src: "PAD-US (USGS)", ...worst.info, name: worst.name, owner: worst.owner };
+    })());
+    const settled = await Promise.allSettled(jobs);
+    const answers = settled.map((r, i) => (r.status === "fulfilled" ? r.value : { src: i ? "PAD-US (USGS)" : "OpenStreetMap", cls: null, error: r.reason?.message || "failed" }));
+    return { ...combineLand(answers), at: Date.now() };
+  }
+
   async function geocode(q) {
     const data = await getJson(`${NOMINATIM}?` + qs({ format: "jsonv2", q, limit: 6 }), 1, undefined);
     return data.map((d) => ({ name: d.display_name, lat: +d.lat, lng: +d.lon }));
@@ -584,5 +710,5 @@ window.Sources = (() => {
     return { urls, maxZoom: maxZ };
   }
 
-  return { newScan, nearbySpecies, nearbyWater, elevations, inatSpecies, inatObservations, water, land, landAt, classifyLand, classifyPadus, geocode, tileUrls, TILE_URL, WATER_TYPES };
+  return { newScan, gbif, mergeSpecies, combineLand, landAtBySource, verifyLand, nearbySpecies, nearbyWater, elevations, inatSpecies, inatObservations, water, land, landAt, classifyLand, classifyPadus, geocode, tileUrls, TILE_URL, WATER_TYPES };
 })();

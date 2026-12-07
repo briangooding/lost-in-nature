@@ -299,3 +299,13 @@ html, body { overflow-x: hidden; }
 .land-here.land-private { border-color: var(--land-private); }
 .land-here.land-unmapped { border-color: var(--land-unmapped); }
 .badge.nearby { background: var(--surface-2); color: var(--muted); border: 1px dashed var(--muted); }
+
+/* key icons: the tab's icon in a ring of the colour used for its map markers */
+.kicon { width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 13px; font-style: normal; line-height: 1;
+  border: 2px solid var(--kc); background: color-mix(in srgb, var(--kc) 16%, var(--surface)); flex: 0 0 auto; }
+.kicon.edible { --kc: var(--edible); } .kicon.fungi { --kc: var(--fungi); } .kicon.insects { --kc: var(--insects); }
+.kicon.water { --kc: var(--water); } .kicon.medicinal { --kc: var(--medicinal); }
+.callout.loading { background: var(--surface-2); border-color: var(--line); color: var(--muted); }
+.src-line { font-size: 12px; margin: 6px 0; }
+.verify-out ul { margin: 6px 0 4px 18px; padding: 0; }
+.land-here .linkish { font-size: 12px; margin-left: 4px; }

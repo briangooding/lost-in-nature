@@ -7,7 +7,7 @@
  *  - API calls (iNaturalist, Overpass, Nominatim) are never cached here; saved
  *    findings live in IndexedDB instead.
  */
-const VERSION = "v6";
+const VERSION = "v7";
 const SHELL = `lin-shell-${VERSION}`;
 const RUNTIME = "lin-runtime";
 const OFFLINE = "lin-offline"; // written by the page when an area is saved
@@ -36,6 +36,12 @@ self.addEventListener("activate", (e) => {
 const isTile = (u) => u.hostname.endsWith("tile.openstreetmap.org");
 const isPhoto = (u) => /inaturalist/.test(u.hostname);
 
+// Photos saved with an area can come from any host (GBIF links to museum servers)
+async function savedCopy(req) {
+  if (req.destination !== "image") return null;
+  return caches.match(req.url, { cacheName: OFFLINE });
+}
+
 async function trim(cache) {
   const keys = await cache.keys();
   for (let i = 0; i < keys.length - RUNTIME_MAX; i++) await cache.delete(keys[i]);
@@ -61,6 +67,12 @@ self.addEventListener("fetch", (e) => {
         return new Response("", { status: 504, statusText: "offline" });
       }
     })());
+    return;
+  }
+
+  if (url.origin !== self.location.origin && req.destination === "image") {
+    // any other image: the saved offline copy if there is one, else the network
+    e.respondWith(savedCopy(req).then((hit) => hit || fetch(req)));
     return;
   }
 
