@@ -1,12 +1,13 @@
 /*
  * Service worker: makes the app open and work with no signal.
- *  - App shell: served from cache, refreshed in the background when online.
+ *  - App shell: network first (so every file comes from the same version), falling
+ *    back to the cache when offline or when the network is too slow.
  *  - Map tiles & photos: served from the offline cache first (saved areas),
  *    otherwise fetched and kept in a small rolling cache of recently viewed ones.
  *  - API calls (iNaturalist, Overpass, Nominatim) are never cached here; saved
  *    findings live in IndexedDB instead.
  */
-const VERSION = "v4";
+const VERSION = "v5";
 const SHELL = `lin-shell-${VERSION}`;
 const RUNTIME = "lin-runtime";
 const OFFLINE = "lin-offline"; // written by the page when an area is saved
@@ -21,7 +22,8 @@ const SHELL_FILES = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+  // cache: "reload" skips the browser's HTTP cache, so a new version never stores stale files
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -63,16 +65,23 @@ self.addEventListener("fetch", (e) => {
   }
 
   if (url.origin === self.location.origin) {
-    // stale-while-revalidate: instant from cache, update in the background
+    // Network first, so the page and its scripts always come from the same version.
+    // "no-cache" revalidates with the server (a cheap 304 when nothing changed).
+    // Offline, or with no answer within 4 s (weak signal), use the cached copy.
     e.respondWith((async () => {
       const cache = await caches.open(SHELL);
-      const hit = await cache.match(req, { ignoreSearch: true });
-      const net = fetch(req).then((res) => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => null);
-      if (hit) { e.waitUntil(net); return hit; }
-      const res = await net;
-      if (res) return res;
-      if (req.mode === "navigate") return cache.match("index.html");
-      return new Response("", { status: 504, statusText: "offline" });
+      const net = fetch(req, { cache: "no-cache" }).then((res) => {
+        if (res.ok) cache.put(req, res.clone());
+        return res;
+      });
+      const slow = new Promise((resolve) => setTimeout(resolve, 4000, null));
+      try {
+        const res = await Promise.race([net, slow]);
+        if (res) return res;
+      } catch { /* offline */ }
+      const hit = (await cache.match(req, { ignoreSearch: true })) || (req.mode === "navigate" ? await cache.match("index.html") : null);
+      if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+      try { return await net; } catch { return new Response("", { status: 504, statusText: "offline" }); }
     })());
   }
 });

@@ -512,7 +512,7 @@
     sortItems(items, "species");
     if (!items.length) {
       const what = { fungi: "fungi", insects: "edible insects", edible: "edible plants", medicinal: "medicinal plants or fungi" }[state.tab];
-      el.innerHTML = `<div class="empty"><div class="big">🔎</div><p>No ${what} from the guide have been recorded within this radius${a.nearby ? `, or at a similar elevation within ${fmtDist(a.nearby.radiusKm)}` : ""}.</p><p class="muted">Try a larger radius. Records depend on people having photographed them on iNaturalist; absence here doesn't mean absence in the field.</p></div>`;
+      el.innerHTML = `<div class="empty"><div class="big">🔎</div><p>None of the guide's ${what} have been recorded within this radius${a.nearby ? `, or at a similar elevation within ${fmtDist(a.nearby.radiusKm)}` : ""}.</p><p class="muted">Try a larger radius. Records depend on people having photographed them on iNaturalist; absence here doesn't mean absence in the field.</p></div>`;
       return;
     }
     const n = state.shown[state.tab] || PAGE;
@@ -782,7 +782,15 @@
     navigator.permissions?.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") startWatch(); }).catch(() => {});
 
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
-      navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW failed", e));
+      // When an updated version takes over, reload once so the page and its code match.
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadController || reloaded) return; // first install: nothing old to replace
+        reloaded = true;
+        location.reload();
+      });
+      navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch((e) => console.warn("SW failed", e));
     }
   }
   boot();
