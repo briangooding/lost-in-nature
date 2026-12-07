@@ -7,7 +7,7 @@ It has no backend and no build step, and needs no API keys: just static files yo
 ## What it does
 
 - **Choose an area:** search a place, tap the map, enter `lat, lng`, or use your GPS. Pick a radius (0.5–25 mi or 1–40 km). The **mi/km** switch in the top-right changes every distance in the app.
-- **Scan area:** pulls real records for that circle:
+- **Automatic scan:** as soon as you set a location (search result, coordinates, map tap, dragging the pin, My location) or change the radius, the app scans that circle. Rapid taps are combined into one scan, and **Rescan** repeats it. It pulls real records:
   - 🌿 **Edible**, 🍄 **Fungi** and 🌼 **Medicinal** tabs: research-grade [iNaturalist](https://www.inaturalist.org) sightings, matched against a curated guide of ~100 species. Each card has a photo, the parts used, season, preparation, medicinal uses, **dangerous lookalikes**, a risk rating, how many times it has been recorded here, and the nearest sighting (distance and compass direction).
   - 💧 **Water:** taps, springs, wells, streams, rivers and lakes mapped in [OpenStreetMap](https://www.openstreetmap.org), each with a *drinkable-source likelihood* score (a mapped tap scores higher than a spring, which beats a stream, then a lake, then a pond). Seasonal, disused, private or "not drinkable" tags lower the score. The tab also lists water-loving plants recorded nearby, treatment advice, and tips for finding water where nothing is mapped.
 - **Map:** colour-coded sightings and water. **Show on map** zooms to one species or source.

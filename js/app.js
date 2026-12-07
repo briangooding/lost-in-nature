@@ -151,12 +151,14 @@
     drawCenter();
     updateCenterLabel();
     savePrefs();
+    scheduleScan();
   }
   function updateCenterLabel() {
     const lbl = $("#centerLabel");
     if (!state.center) { lbl.textContent = "Tap the map, search, or use your location to choose a centre point"; }
     else lbl.textContent = `Centre: ${state.placeName} · ${fmtRadius(state.radiusKm)} radius`;
     $("#scanBtn").disabled = !state.center || !navigator.onLine;
+    $("#scanBtn").textContent = state.area ? "Rescan" : "Scan area";
   }
   function fillRadius() {
     const sel = $("#radiusSelect");
@@ -170,7 +172,7 @@
     const v = +e.target.value;
     state.radiusKm = state.units === "mi" ? v * KM_PER_MI : v;
     drawCenter(); updateCenterLabel(); savePrefs();
-    if (state.center) map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] });
+    if (state.center) { map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] }); scheduleScan(); }
   });
 
   function setUnits(u) {
@@ -243,27 +245,44 @@
     $("#progressText").textContent = text || "";
   }
 
-  async function scan() {
+  // Scans start automatically when a location is entered. The short delay means
+  // tapping around the map to fine-tune the spot triggers one scan, not one per tap.
+  let scanTimer = null, scanSeq = 0;
+  function scheduleScan() {
+    clearTimeout(scanTimer);
     if (!state.center) return;
+    if (!navigator.onLine) { toast("You're offline, so this spot can't be scanned. Open a saved area from the Offline tab."); return; }
+    progress(2, "Scanning…");
+    scanTimer = setTimeout(scan, 800);
+  }
+
+  async function scan() {
+    clearTimeout(scanTimer);
+    if (!state.center) return;
+    const seq = ++scanSeq; // a newer scan makes this one stale; its results are then dropped
+    const current = () => seq === scanSeq;
+    const step = (pct, text) => { if (current()) progress(pct, text); };
+    // passed to the data sources: stops a superseded scan before its next request
+    const stepOrStop = (pct) => (text) => { if (!current()) throw new Error("superseded"); step(pct, text); };
     const c = { ...state.center }, r = state.radiusKm;
-    $("#scanBtn").disabled = true;
-    progress(5, "Starting…");
+    step(5, "Starting…");
     const errors = [];
     let taxa = [], obs = [], water = [];
     try {
       // Water (OSM) and species (iNaturalist) are independent, so run them in parallel
-      const waterP = Sources.water(c, r).catch((e) => { errors.push("water: " + e.message); return []; });
+      const waterP = Sources.water(c, r, stepOrStop(10)).catch((e) => { errors.push("water: " + e.message); return []; });
       try {
-        taxa = await Sources.inatSpecies(c, r, (s) => progress(20, s));
-        progress(45, `Found ${taxa.length} useful species. Locating sightings…`);
-        obs = await Sources.inatObservations(c, r, taxa.map((t) => t.id), (s) => progress(65, s));
+        taxa = await Sources.inatSpecies(c, r, stepOrStop(20));
+        if (!current()) return;
+        step(45, `Found ${taxa.length} useful species. Locating sightings…`);
+        obs = await Sources.inatObservations(c, r, taxa.map((t) => t.id), stepOrStop(65));
       } catch (e) { errors.push("plants/fungi: " + e.message); }
-      progress(90, "Finishing water sources…");
+      step(90, "Finishing water sources…");
       water = await waterP;
     } finally {
-      progress(null);
-      $("#scanBtn").disabled = !navigator.onLine;
+      if (current()) progress(null);
     }
+    if (!current()) return;
     const area = {
       id: "a" + Date.now().toString(36), name: state.placeName, createdAt: Date.now(),
       center: c, radiusKm: r, inat: { taxa, obs }, water, saved: false,
