@@ -1,0 +1,665 @@
+/* Lost in Nature — main UI */
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const KM_PER_MI = 1.609344;
+  const RADII = { mi: [0.5, 1, 2, 3, 5, 10, 15, 25], km: [1, 2, 3, 5, 10, 15, 25, 40] };
+  const PAGE = 40;
+  const SPECIES_BY_SCI = new Map(window.SPECIES.map((s) => [s.sci, s]));
+  const WATER_PLANTS = new Set(["Typha", "Salix", "Nasturtium officinale", "Ipomoea aquatica"]);
+  const RISK_LABEL = { low: "Lower risk", medium: "Caution", high: "Deadly lookalikes" };
+  const RISK_PEN = { low: 0, medium: 4, high: 10 };
+
+  const prefs = JSON.parse(localStorage.getItem("lin-prefs") || "{}");
+  const defaultUnits = prefs.units || (navigator.language === "en-US" ? "mi" : "km");
+  const state = {
+    units: defaultUnits,
+    radiusKm: prefs.radiusKm || (defaultUnits === "mi" ? 3 * 1.609344 : 5),
+    center: prefs.center || null,
+    placeName: prefs.placeName || "",
+    area: null,
+    you: null,
+    tab: "edible",
+    filter: "",
+    sort: "best",
+    safeOnly: false,
+    focus: null,       // { kind: "species"|"water", key }
+    shown: {},          // tab -> how many cards are visible
+    layers: { edible: true, fungi: true, medicinal: true, water: true },
+  };
+  const savePrefs = () => localStorage.setItem("lin-prefs", JSON.stringify({
+    units: state.units, radiusKm: state.radiusKm, center: state.center, placeName: state.placeName, lastArea: state.area?.saved ? state.area.id : prefs.lastArea,
+  }));
+
+  // ───────────── Formatting ─────────────
+  function fmtDist(km) {
+    if (km == null || !isFinite(km)) return "";
+    if (state.units === "mi") {
+      const mi = km / KM_PER_MI;
+      if (mi < 0.1) return `${Math.round((mi * 5280) / 10) * 10} ft`;
+      return `${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi`;
+    }
+    if (km < 1) return `${Math.round((km * 1000) / 10) * 10} m`;
+    return `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
+  }
+  const fmtRadius = (km) => {
+    const v = state.units === "mi" ? km / KM_PER_MI : km;
+    return `${+v.toFixed(1)} ${state.units}`;
+  };
+  const fmtBytes = (b) => (b > 1e6 ? `${(b / 1e6).toFixed(0)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
+  function toast(msg, ms = 3500) {
+    const t = $("#toast");
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => (t.hidden = true), ms);
+  }
+
+  // Reference point for distances: your GPS position if you're in/near the area, else the area centre
+  function refPoint() {
+    const c = state.area?.center || state.center;
+    if (state.you && c && Geo.distKm(state.you, c) < Math.max(50, (state.area?.radiusKm || 0) * 3)) return { pt: state.you, label: "from you" };
+    return c ? { pt: c, label: "from centre" } : null;
+  }
+
+  // ───────────── Map ─────────────
+  const map = L.map("map", { zoomControl: true, preferCanvas: true, worldCopyJump: true }).setView(
+    state.center ? [state.center.lat, state.center.lng] : [20, 0], state.center ? 12 : 2);
+  L.tileLayer(Sources.TILE_URL, {
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  }).addTo(map);
+  const renderer = L.canvas({ padding: 0.3 });
+  const layers = { edible: L.layerGroup(), fungi: L.layerGroup(), medicinal: L.layerGroup(), water: L.layerGroup() };
+  Object.values(layers).forEach((l) => l.addTo(map));
+  let centerMarker = null, radiusCircle = null, youMarker = null;
+  const COLORS = () => {
+    const cs = getComputedStyle(document.documentElement);
+    return { edible: cs.getPropertyValue("--edible").trim(), fungi: cs.getPropertyValue("--fungi").trim(),
+      medicinal: cs.getPropertyValue("--medicinal").trim(), water: cs.getPropertyValue("--water").trim() };
+  };
+
+  function drawCenter() {
+    if (!state.center) return;
+    const ll = [state.center.lat, state.center.lng];
+    if (!centerMarker) {
+      centerMarker = L.marker(ll, { draggable: true, title: "Search centre" }).addTo(map);
+      centerMarker.on("dragend", () => { const p = centerMarker.getLatLng(); setCenter({ lat: p.lat, lng: p.lng }, ""); });
+    } else centerMarker.setLatLng(ll);
+    if (!radiusCircle) radiusCircle = L.circle(ll, { radius: state.radiusKm * 1000, color: "#2f4a32", weight: 2, fillOpacity: 0.04, dashArray: "6 6", interactive: false }).addTo(map);
+    else { radiusCircle.setLatLng(ll); radiusCircle.setRadius(state.radiusKm * 1000); }
+  }
+
+  function layerFor(entry) {
+    if (entry.kind === "fungus") return "fungi";
+    return entry.uses.includes("edible") ? "edible" : "medicinal";
+  }
+
+  function drawFindings() {
+    Object.values(layers).forEach((l) => l.clearLayers());
+    const a = state.area;
+    if (!a) return;
+    const col = COLORS();
+    const taxonToSci = new Map(a.inat.taxa.map((t) => [t.id, t]));
+    const f = state.focus;
+    const bounds = [];
+    for (const o of a.inat.obs) {
+      const t = taxonToSci.get(o.t);
+      if (!t) continue;
+      if (f && (f.kind !== "species" || f.key !== t.sci)) continue;
+      const entry = SPECIES_BY_SCI.get(t.sci);
+      const layer = layerFor(entry);
+      if (!f && !state.layers[layer]) continue;
+      const m = L.circleMarker([o.lat, o.lng], { renderer, radius: 6, color: "#fff", weight: 1.5, fillColor: col[layer], fillOpacity: 0.9 });
+      m.bindPopup(() => `<strong>${esc(t.common || entry.name)}</strong><br><i>${esc(t.name)}</i><br>${o.d ? "Seen " + esc(o.d) : ""}${o.o ? "<br><span style='color:#a65'>Location blurred by observer (±few km)</span>" : ""}<br><a href="https://www.inaturalist.org/observations/${o.id}" target="_blank" rel="noopener">View record ↗</a>`);
+      m.addTo(layers[layer]);
+      if (f) bounds.push([o.lat, o.lng]);
+    }
+    if (!f || f.kind === "water") {
+      for (const w of a.water) {
+        if (f && f.key !== w.id) continue;
+        if (!f && !state.layers.water) continue;
+        const popup = () => `<strong>${w.icon} ${esc(w.name || w.label)}</strong><br>${esc(w.label)} · likelihood ${w.score}/100<br><a href="https://www.openstreetmap.org/${w.id}" target="_blank" rel="noopener">OSM record ↗</a>`;
+        if (w.lines) {
+          const pl = L.polyline(w.lines, { renderer, color: col.water, weight: w.type === "river" ? 4 : 2.5, opacity: 0.85 }).bindPopup(popup).addTo(layers.water);
+          if (f) { const bb = pl.getBounds(); bounds.push(bb.getSouthWest(), bb.getNorthEast()); }
+        } else {
+          L.circleMarker(w.pt, { renderer, radius: w.score >= 70 ? 8 : 6, color: "#fff", weight: 2, fillColor: col.water, fillOpacity: 0.95 }).bindPopup(popup).addTo(layers.water);
+          if (f) bounds.push(w.pt);
+        }
+      }
+    }
+    $("#clearFocus").hidden = !f;
+    if (f && bounds.length) map.fitBounds(L.latLngBounds(bounds).pad(0.3), { maxZoom: 16 });
+  }
+
+  function drawYou() {
+    if (!state.you) return;
+    const ll = [state.you.lat, state.you.lng];
+    if (!youMarker) youMarker = L.marker(ll, { icon: L.divIcon({ className: "", html: '<div class="you-dot"></div>', iconSize: [16, 16] }), zIndexOffset: 1000, title: "You" }).addTo(map);
+    else youMarker.setLatLng(ll);
+  }
+
+  map.on("click", (e) => {
+    if (state.area?.saved && !navigator.onLine) return; // keep the offline area in view
+    setCenter({ lat: e.latlng.lat, lng: e.latlng.lng }, "");
+  });
+
+  // ───────────── Location & radius ─────────────
+  function setCenter(c, name) {
+    state.center = { lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5) };
+    state.placeName = name || `${state.center.lat.toFixed(4)}, ${state.center.lng.toFixed(4)}`;
+    drawCenter();
+    updateCenterLabel();
+    savePrefs();
+  }
+  function updateCenterLabel() {
+    const lbl = $("#centerLabel");
+    if (!state.center) { lbl.textContent = "Tap the map, search, or use your location to choose a centre point"; }
+    else lbl.textContent = `Centre: ${state.placeName} · ${fmtRadius(state.radiusKm)} radius`;
+    $("#scanBtn").disabled = !state.center || !navigator.onLine;
+  }
+  function fillRadius() {
+    const sel = $("#radiusSelect");
+    const cur = +(state.units === "mi" ? state.radiusKm / KM_PER_MI : state.radiusKm).toFixed(1);
+    // keep an area's exact radius selectable (e.g. 5 mi shown in km is 8 km, not a preset)
+    const opts = RADII[state.units].includes(cur) ? RADII[state.units] : [...RADII[state.units], cur].sort((a, b) => a - b);
+    const best = cur;
+    sel.innerHTML = opts.map((o) => `<option value="${o}" ${o === best ? "selected" : ""}>${o} ${state.units}</option>`).join("");
+  }
+  $("#radiusSelect").addEventListener("change", (e) => {
+    const v = +e.target.value;
+    state.radiusKm = state.units === "mi" ? v * KM_PER_MI : v;
+    drawCenter(); updateCenterLabel(); savePrefs();
+    if (state.center) map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] });
+  });
+
+  function setUnits(u) {
+    state.units = u;
+    $$(".unit-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.unit === u)));
+    // the radius itself doesn't change; it is just shown in the new unit
+    fillRadius();
+    const v = +$("#radiusSelect").value;
+    state.radiusKm = u === "mi" ? v * KM_PER_MI : v;
+    drawCenter(); updateCenterLabel(); savePrefs(); render();
+  }
+  $$(".unit-btn").forEach((b) => b.addEventListener("click", () => setUnits(b.dataset.unit)));
+
+  // Search: place names (online) or raw coordinates (works offline)
+  $("#searchForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = $("#searchInput").value.trim();
+    if (!q) return;
+    const m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (m) { const c = { lat: +m[1], lng: +m[2] }; setCenter(c, ""); map.setView([c.lat, c.lng], 12); return; }
+    if (!navigator.onLine) return toast("Place search needs a connection. Enter coordinates instead (e.g. 47.6, -122.3).");
+    const box = $("#searchResults");
+    try {
+      const res = await Sources.geocode(q);
+      if (!res.length) { toast("No places found"); return; }
+      box.innerHTML = res.map((r, i) => `<button type="button" data-i="${i}">${esc(r.name)}</button>`).join("");
+      box.hidden = false;
+      $$("button", box).forEach((b) => b.addEventListener("click", () => {
+        const r = res[+b.dataset.i];
+        box.hidden = true;
+        setCenter(r, r.name.split(",").slice(0, 2).join(","));
+        map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] });
+      }));
+    } catch (err) { toast("Search failed: " + err.message); }
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".search, .search-results")) $("#searchResults").hidden = true; });
+
+  // GPS
+  let watchId = null;
+  function startWatch() {
+    if (!("geolocation" in navigator) || watchId != null) return;
+    let last = 0;
+    watchId = navigator.geolocation.watchPosition((p) => {
+      state.you = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+      drawYou();
+      if (Date.now() - last > 10000) { last = Date.now(); render(); } // refresh distances every 10 s
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
+  }
+  $("#gpsBtn").addEventListener("click", () => {
+    if (!("geolocation" in navigator)) return toast("Location isn't available on this device");
+    toast("Finding your location…");
+    navigator.geolocation.getCurrentPosition((p) => {
+      state.you = { lat: p.coords.latitude, lng: p.coords.longitude };
+      drawYou();
+      if (!(state.area?.saved && !navigator.onLine)) {
+        setCenter(state.you, "My location");
+        map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] });
+      } else map.setView([state.you.lat, state.you.lng], 15);
+      startWatch();
+      render();
+    }, (err) => toast("Couldn't get location: " + err.message), { enableHighAccuracy: true, timeout: 20000 });
+  });
+
+  // ───────────── Scanning ─────────────
+  function progress(pct, text) {
+    const p = $("#progress");
+    if (pct == null) { p.hidden = true; return; }
+    p.hidden = false;
+    $("#progressBar").style.width = `${Math.round(pct)}%`;
+    $("#progressText").textContent = text || "";
+  }
+
+  async function scan() {
+    if (!state.center) return;
+    const c = { ...state.center }, r = state.radiusKm;
+    $("#scanBtn").disabled = true;
+    progress(5, "Starting…");
+    const errors = [];
+    let taxa = [], obs = [], water = [];
+    try {
+      // Water (OSM) and species (iNaturalist) are independent, so run them in parallel
+      const waterP = Sources.water(c, r).catch((e) => { errors.push("water: " + e.message); return []; });
+      try {
+        taxa = await Sources.inatSpecies(c, r, (s) => progress(20, s));
+        progress(45, `Found ${taxa.length} useful species. Locating sightings…`);
+        obs = await Sources.inatObservations(c, r, taxa.map((t) => t.id), (s) => progress(65, s));
+      } catch (e) { errors.push("plants/fungi: " + e.message); }
+      progress(90, "Finishing water sources…");
+      water = await waterP;
+    } finally {
+      progress(null);
+      $("#scanBtn").disabled = !navigator.onLine;
+    }
+    const area = {
+      id: "a" + Date.now().toString(36), name: state.placeName, createdAt: Date.now(),
+      center: c, radiusKm: r, inat: { taxa, obs }, water, saved: false,
+    };
+    loadArea(area);
+    if (errors.length) toast("Some data couldn't load (" + errors.join("; ") + ")", 7000);
+    else toast(`Found ${taxa.length} useful species and ${water.length} water features`);
+  }
+  $("#scanBtn").addEventListener("click", scan);
+
+  function loadArea(area) {
+    state.area = area;
+    state.focus = null;
+    state.shown = {};
+    state.center = area.center;
+    state.radiusKm = area.radiusKm;
+    state.placeName = area.name;
+    fillRadius(); drawCenter(); updateCenterLabel();
+    map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] });
+    if (state.tab === "offline") selectTab("edible");
+    savePrefs();
+    drawFindings();
+    render();
+  }
+
+  // ───────────── Derived data ─────────────
+  function speciesGroups() {
+    const a = state.area;
+    if (!a) return [];
+    const groups = new Map();
+    for (const t of a.inat.taxa) {
+      const entry = SPECIES_BY_SCI.get(t.sci);
+      if (!entry) continue;
+      if (!groups.has(t.sci)) groups.set(t.sci, { entry, taxa: [], count: 0, nearest: null, nearestKm: Infinity });
+      const g = groups.get(t.sci);
+      g.taxa.push(t); g.count += t.count;
+    }
+    const byTaxon = new Map(a.inat.taxa.map((t) => [t.id, t.sci]));
+    const ref = refPoint();
+    for (const o of a.inat.obs) {
+      const g = groups.get(byTaxon.get(o.t));
+      if (!g || !ref) continue;
+      const d = Geo.distKm(ref.pt, o);
+      if (d < g.nearestKm) { g.nearestKm = d; g.nearest = o; }
+    }
+    for (const g of groups.values()) {
+      g.taxa.sort((x, y) => y.count - x.count);
+      g.photo = g.taxa.find((t) => t.photo)?.photo || null;
+    }
+    return [...groups.values()];
+  }
+
+  function waterItems() {
+    const a = state.area;
+    if (!a) return [];
+    const ref = refPoint();
+    return a.water.map((w) => {
+      let km = Infinity, pt = null;
+      if (ref) {
+        if (w.lines) { const n = Geo.nearestOnLines(w.lines, ref.pt); if (n) { km = n.km; pt = n.pt; } }
+        else { pt = { lat: w.pt[0], lng: w.pt[1] }; km = Geo.distKm(ref.pt, pt); }
+      }
+      return { ...w, km, near: pt };
+    });
+  }
+
+  function sortItems(items, kind) {
+    const s = state.sort;
+    const best = kind === "water"
+      ? (w) => w.score - 12 * Math.log2(1 + w.km)
+      : (g) => 10 * Math.log10(1 + g.count) - 2 * Math.min(g.nearestKm, 20) - RISK_PEN[g.entry.risk];
+    const name = kind === "water" ? (w) => w.name || w.label : (g) => g.entry.name;
+    const fns = {
+      best: (a, b) => best(b) - best(a),
+      near: (a, b) => (kind === "water" ? a.km - b.km : a.nearestKm - b.nearestKm),
+      count: kind === "water" ? (a, b) => b.score - a.score : (a, b) => b.count - a.count,
+      name: (a, b) => name(a).localeCompare(name(b)),
+    };
+    return items.sort(fns[s] || fns.best);
+  }
+
+  // ───────────── Rendering ─────────────
+  const TABS = ["edible", "fungi", "water", "medicinal", "offline"];
+  function selectTab(tab) {
+    state.tab = tab;
+    $$(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+    render();
+  }
+  $$(".tabs button").forEach((b) => b.addEventListener("click", () => selectTab(b.dataset.tab)));
+  $("#filterInput").addEventListener("input", (e) => { state.filter = e.target.value.toLowerCase(); render(); });
+  $("#sortSelect").addEventListener("change", (e) => { state.sort = e.target.value; render(); });
+  $("#safeOnly").addEventListener("change", (e) => { state.safeOnly = e.target.checked; render(); });
+  $$("#legend input").forEach((cb) => cb.addEventListener("change", () => { state.layers[cb.dataset.layer] = cb.checked; drawFindings(); }));
+  $("#clearFocus").addEventListener("click", () => { state.focus = null; drawFindings(); map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] }); });
+
+  function inTab(g, tab) {
+    const e = g.entry;
+    if (tab === "edible") return e.kind === "plant" && e.uses.includes("edible");
+    if (tab === "fungi") return e.kind === "fungus";
+    if (tab === "medicinal") return e.uses.includes("medicinal");
+    return false;
+  }
+
+  function render() {
+    const a = state.area;
+    const groups = speciesGroups();
+    const water = waterItems();
+    for (const t of ["edible", "fungi", "medicinal"]) $(`[data-count="${t}"]`).textContent = a ? groups.filter((g) => inTab(g, t)).length : "";
+    $('[data-count="water"]').textContent = a ? water.length : "";
+
+    $("#areaBar").hidden = !a || state.tab === "offline";
+    if (a) {
+      $("#areaName").textContent = a.name;
+      const ref = refPoint();
+      $("#areaMeta").textContent = `${fmtRadius(a.radiusKm)} radius · ${a.saved ? "saved for offline ✓" : "not saved"} · distances ${ref?.label || ""}`;
+      $("#saveBtn").textContent = a.saved ? "↻ Refresh offline copy" : "⬇ Save for offline";
+      $("#saveBtn").disabled = !navigator.onLine;
+    }
+    $("#toolbar").hidden = !a || state.tab === "offline";
+    $("#safeOnly").closest("label").hidden = state.tab === "water";
+
+    const el = $("#tabContent");
+    if (state.tab === "offline") return renderOffline(el);
+    if (!a) {
+      el.innerHTML = `<div class="empty"><div class="big">🧭</div><p>Choose a centre point (search, tap the map, or use <b>My location</b>), pick a radius, then press <b>Scan area</b>.</p>
+        <p class="muted">Going somewhere without signal? Scan the area first, then <b>Save for offline</b>.</p></div>`;
+      return;
+    }
+    if (state.tab === "water") return renderWater(el, water, groups);
+
+    let items = groups.filter((g) => inTab(g, state.tab));
+    if (state.safeOnly) items = items.filter((g) => g.entry.risk === "low");
+    if (state.filter) items = items.filter((g) => (g.entry.name + " " + g.entry.sci + " " + g.taxa.map((t) => t.name + " " + t.common).join(" ")).toLowerCase().includes(state.filter));
+    sortItems(items, "species");
+    if (!items.length) {
+      el.innerHTML = `<div class="empty"><div class="big">🔎</div><p>No ${state.tab === "fungi" ? "fungi" : state.tab + " plants"} from the guide have been recorded within this radius.</p><p class="muted">Try a larger radius. Records depend on people having photographed them on iNaturalist; absence here doesn't mean absence in the field.</p></div>`;
+      return;
+    }
+    const n = state.shown[state.tab] || PAGE;
+    el.innerHTML = (state.tab === "fungi" ? `<div class="callout danger"><b>Fungi kill foragers every year.</b> Never eat a mushroom unless an experienced local forager has confirmed it in person. Use these listings to learn what grows here.</div>` : "")
+      + items.slice(0, n).map(speciesCard).join("")
+      + (items.length > n ? `<button class="btn more" data-more>Show ${Math.min(PAGE, items.length - n)} more of ${items.length - n}</button>` : "");
+    wireCards(el);
+  }
+
+  function speciesCard(g) {
+    const e = g.entry;
+    const ref = refPoint();
+    const near = isFinite(g.nearestKm) ? `nearest ${fmtDist(g.nearestKm)} ${Geo.compass(Geo.bearing(ref.pt, g.nearest))} ${ref.label}` : "location not shared";
+    const img = g.photo ? `<img class="thumb" loading="lazy" src="${esc(g.photo.url)}" alt="">` : `<div class="thumb placeholder">${e.kind === "fungus" ? "🍄" : "🌿"}</div>`;
+    const badges = e.uses.map((u) => `<span class="badge ${u}">${u}</span>`).join("") + `<span class="badge risk-${e.risk}">${RISK_LABEL[e.risk]}</span>`;
+    const species = g.taxa.slice(0, 8).map((t) => `<li><i>${esc(t.name)}</i>${t.common ? " — " + esc(t.common) : ""} <span class="muted">(${t.count})</span></li>`).join("");
+    return `<article class="card" data-key="${esc(e.sci)}">
+      <button class="card-head" type="button" aria-expanded="false">
+        ${img}
+        <div class="card-title">
+          <h3>${esc(e.name)}</h3>
+          <div class="sci">${esc(e.sci)}${e.match === "genus" ? " spp." : ""}</div>
+          <div class="badges">${badges}</div>
+          <div class="meta">${g.count} sighting${g.count === 1 ? "" : "s"} · ${near}</div>
+        </div>
+        <span class="chev">▶</span>
+      </button>
+      <div class="card-body">
+        ${g.photo ? `<img class="hero" loading="lazy" src="${esc(g.photo.url)}" alt="${esc(e.name)}"><div class="attr">Photo: ${esc(g.photo.attr)}</div>` : ""}
+        ${e.lookalikes ? `<div class="callout ${e.risk === "high" ? "danger" : e.risk === "medium" ? "warn" : "info"}"><b>Lookalikes:</b> ${esc(e.lookalikes)}</div>` : ""}
+        <dl class="facts">
+          ${e.parts ? `<dt>Use</dt><dd>${esc(e.parts)}</dd>` : ""}
+          ${e.season ? `<dt>Season</dt><dd>${esc(e.season)}</dd>` : ""}
+          ${e.prep ? `<dt>Prep</dt><dd>${esc(e.prep)}</dd>` : ""}
+          ${e.medicinal ? `<dt>Medicine</dt><dd>${esc(e.medicinal)}</dd>` : ""}
+          ${e.notes ? `<dt>Notes</dt><dd>${esc(e.notes)}</dd>` : ""}
+        </dl>
+        <div class="muted" style="font-size:12px">Recorded here:</div>
+        <ul class="found-list">${species}</ul>
+        <div class="card-actions">
+          <button class="btn small" type="button" data-focus="species">📍 Show on map</button>
+          <a class="btn small" href="https://www.inaturalist.org/taxa/${g.taxa[0].id}" target="_blank" rel="noopener">More photos ↗</a>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function renderWater(el, items, groups) {
+    let list = items;
+    if (state.filter) list = list.filter((w) => (w.name + " " + w.label).toLowerCase().includes(state.filter));
+    sortItems(list, "water");
+    const ref = refPoint();
+    const indicators = groups.filter((g) => WATER_PLANTS.has(g.entry.sci));
+    const best = [...items].sort((a, b) => (b.score - 12 * Math.log2(1 + b.km)) - (a.score - 12 * Math.log2(1 + a.km)))[0];
+    const n = state.shown.water || PAGE;
+    el.innerHTML = `
+      <div class="callout warn"><b>Treat all wild water.</b> Even clear springs can carry Giardia, bacteria or chemicals.
+        Best: filter (cloth, then a 0.1–0.2 µm filter), then <b>boil 1 minute</b> (3 min above 2,000 m / 6,500 ft), or use chlorine dioxide tablets.
+        Avoid water near mines, farms, roads, or with algae scum.</div>
+      ${best ? `<div class="callout info">🧭 <b>Best bet:</b> ${best.name ? `${esc(best.name)} (${esc(best.label.toLowerCase())})` : esc(best.label)},${fmtDist(best.km)} ${best.near ? Geo.compass(Geo.bearing(ref.pt, best.near)) : ""} ${ref.label}.</div>` : ""}
+      ${indicators.length ? `<div class="callout info">🌾 <b>Water-loving plants recorded here:</b> ${indicators.map((g) => esc(g.entry.name)).join(", ")}. They usually grow at or near permanent water.</div>` : ""}
+      ${list.length ? list.slice(0, n).map((w) => waterCard(w, ref)).join("") : `<div class="empty"><p>No water sources are mapped in OpenStreetMap within this radius.</p></div>`}
+      ${list.length > n ? `<button class="btn more" data-more>Show ${Math.min(PAGE, list.length - n)} more of ${list.length - n}</button>` : ""}
+      <h3 class="section-title">Finding water when nothing is mapped</h3>
+      <ul class="tips">
+        <li>Follow the land downhill: water collects in valleys, gullies and at the base of cliffs.</li>
+        <li>Look for bright green vegetation, willows, cattails, cottonwoods or reeds. They grow at or near water.</li>
+        <li>Animal trails often converge on water, especially at dawn and dusk; birds fly low toward it.</li>
+        <li>In a dry creek bed, dig at the outside of a bend or below a cliff, where water lingers underground.</li>
+        <li>Collect rain on a tarp, and morning dew by wiping grass with a cloth and wringing it out.</li>
+        <li>Tie a clear bag over a leafy, non-toxic branch in sun (transpiration bag).</li>
+        <li>Green coconuts and tapped birch or maple sap (late winter) are naturally clean.</li>
+        <li>Never drink seawater or urine, and don't eat snow without melting it first.</li>
+      </ul>`;
+    wireCards(el);
+  }
+
+  function waterCard(w, ref) {
+    return `<article class="card" data-water="${esc(w.id)}">
+      <button class="card-head" type="button" aria-expanded="false">
+        <div class="water-icon">${w.icon}</div>
+        <div class="card-title">
+          <h3>${esc(w.name || w.label)}</h3>
+          <div class="badges"><span class="badge water">${esc(w.label)}</span></div>
+          <div class="meta">${isFinite(w.km) ? `${fmtDist(w.km)} ${w.near ? Geo.compass(Geo.bearing(ref.pt, w.near)) : ""} ${ref.label}` : ""}</div>
+          <div class="score"><span class="track"><span style="width:${w.score}%"></span></span>Drinkable-source likelihood ${w.score}/100</div>
+        </div>
+        <span class="chev">▶</span>
+      </button>
+      <div class="card-body">
+        <ul class="found-list">${w.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+        ${w.near ? `<div class="muted" style="font-size:12px">Nearest point: ${w.near.lat.toFixed(5)}, ${w.near.lng.toFixed(5)}</div>` : ""}
+        <div class="card-actions">
+          <button class="btn small" type="button" data-focus="water">📍 Show on map</button>
+          <a class="btn small" href="https://www.openstreetmap.org/${esc(w.id)}" target="_blank" rel="noopener">OSM record ↗</a>
+        </div>
+      </div>
+    </article>`;
+  }
+
+  function wireCards(el) {
+    $$(".card-head", el).forEach((h) => h.addEventListener("click", () => {
+      const card = h.closest(".card");
+      card.classList.toggle("open");
+      h.setAttribute("aria-expanded", String(card.classList.contains("open")));
+    }));
+    $$("[data-focus]", el).forEach((b) => b.addEventListener("click", () => {
+      const card = b.closest(".card");
+      state.focus = b.dataset.focus === "water" ? { kind: "water", key: card.dataset.water } : { kind: "species", key: card.dataset.key };
+      drawFindings();
+      if (window.innerWidth < 900) $("#map").scrollIntoView({ behavior: "smooth", block: "center" });
+    }));
+    const more = $("[data-more]", el);
+    if (more) more.addEventListener("click", () => { state.shown[state.tab] = (state.shown[state.tab] || PAGE) + PAGE; render(); });
+  }
+
+  // ───────────── Offline areas ─────────────
+  async function renderOffline(el) {
+    const areas = (await DB.all()).sort((a, b) => b.createdAt - a.createdAt);
+    let usage = "";
+    if (navigator.storage?.estimate) {
+      const e = await navigator.storage.estimate();
+      usage = `Using ${fmtBytes(e.usage || 0)} of device storage.`;
+    }
+    el.innerHTML = `
+      <div class="callout info">To use the app with no signal: scan an area while online, press <b>Save for offline</b>, then open the app
+        from your home screen (browser menu → <i>Add to Home Screen</i> / <i>Install app</i>). Saved areas open with no connection, and GPS keeps working.</div>
+      ${areas.length ? areas.map((a) => `
+        <article class="card"><div class="area-item">
+          <div class="info"><strong>${esc(a.name)}</strong>
+            <span class="muted" style="font-size:12px">${fmtRadius(a.radiusKm)} radius · ${a.inat.taxa.length} species · ${a.water.length} water · ${a.tiles?.length || 0} map tiles · saved ${new Date(a.savedAt || a.createdAt).toLocaleDateString()}</span></div>
+          <button class="btn small primary" data-open="${a.id}">Open</button>
+          <button class="btn small danger" data-del="${a.id}" aria-label="Delete ${esc(a.name)}">Delete</button>
+        </div></article>`).join("") : `<div class="empty"><div class="big">⬇</div><p>No saved areas yet.</p></div>`}
+      <p class="muted" style="font-size:12px">${usage}</p>`;
+    $$("[data-open]", el).forEach((b) => b.addEventListener("click", async () => loadArea(await DB.get(b.dataset.open))));
+    $$("[data-del]", el).forEach((b) => b.addEventListener("click", async () => {
+      const a = await DB.get(b.dataset.del);
+      if (!confirm(`Delete "${a.name}" and its offline map and photos?`)) return;
+      await deleteArea(a);
+      if (state.area?.id === a.id) state.area.saved = false;
+      render();
+    }));
+  }
+
+  async function deleteArea(a) {
+    await DB.del(a.id);
+    // remove cached files no other saved area still uses
+    const keep = new Set();
+    for (const o of await DB.all()) { (o.tiles || []).forEach((u) => keep.add(u)); (o.photos || []).forEach((u) => keep.add(u)); }
+    const cache = await caches.open("lin-offline");
+    await Promise.all([...(a.tiles || []), ...(a.photos || [])].filter((u) => !keep.has(u)).map((u) => cache.delete(u)));
+  }
+
+  function openSaveDialog() {
+    const a = state.area;
+    if (!a) return;
+    const d = $("#saveDialog");
+    $("#saveName").value = a.name;
+    for (const lvl of ["low", "medium", "high"]) {
+      const n = Sources.tileUrls(a.center, a.radiusKm, lvl).urls.length;
+      $(`[data-est="${lvl}"]`).textContent = `· ${n} tiles, about ${fmtBytes(n * 18000)}`;
+    }
+    const photos = new Set(a.inat.taxa.map((t) => t.photo?.url).filter(Boolean));
+    $("#photoEst").textContent = `· ${photos.size} photos, about ${fmtBytes(photos.size * 70000)}`;
+    if (a.detail) $(`input[name="detail"][value="${a.detail}"]`).checked = true;
+    d.showModal();
+  }
+  $("#saveBtn").addEventListener("click", async () => {
+    // a saved area is refreshed by re-scanning it, then saving again with the same settings
+    if (state.area?.saved) {
+      const old = state.area;
+      await scan();
+      if (state.area !== old) { state.area.name = old.name; state.area.id = old.id; state.area.detail = old.detail; }
+    }
+    openSaveDialog();
+  });
+  $("#saveDialog").addEventListener("close", () => { if ($("#saveDialog").returnValue === "ok") saveOffline(); });
+
+  async function saveOffline() {
+    const a = state.area;
+    a.name = $("#saveName").value.trim() || a.name;
+    a.detail = $('input[name="detail"]:checked').value;
+    const withPhotos = $("#savePhotos").checked;
+    const tiles = Sources.tileUrls(a.center, a.radiusKm, a.detail).urls;
+    const photos = withPhotos ? [...new Set(a.inat.taxa.map((t) => t.photo?.url).filter(Boolean))] : [];
+    if (navigator.storage?.persist) navigator.storage.persist().catch(() => {}); // ask the browser not to evict our data
+
+    const cache = await caches.open("lin-offline");
+    const urls = [...photos, ...tiles];
+    let done = 0, failed = 0;
+    progress(0, "Downloading for offline use…");
+    const queue = urls.slice();
+    async function worker() {
+      while (queue.length) {
+        const u = queue.shift();
+        try {
+          if (!(await cache.match(u))) {
+            let res = await fetch(u, { mode: "cors", credentials: "omit" }).catch(() => null);
+            if (!res || !res.ok) res = await fetch(u, { mode: "no-cors" }); // some photo hosts lack CORS headers
+            if (res.ok || res.type === "opaque") await cache.put(u, res); else failed++;
+          }
+        } catch { failed++; }
+        done++;
+        if (done % 5 === 0 || done === urls.length) progress((done / urls.length) * 100, `Downloading ${done} / ${urls.length}`);
+      }
+    }
+    await Promise.all(Array.from({ length: 4 }, worker)); // 4 parallel requests: fast, but polite to tile servers
+    progress(null);
+
+    a.saved = true; a.savedAt = Date.now(); a.tiles = tiles; a.photos = photos;
+    await DB.put(a);
+    savePrefs();
+    render();
+    toast(failed ? `Saved, but ${failed} of ${urls.length} files failed. Refresh while online to retry.` : `“${a.name}” is ready for offline use ✓`, 6000);
+  }
+
+  // ───────────── Connectivity ─────────────
+  function netChanged() {
+    const on = navigator.onLine;
+    const n = $("#netStatus");
+    n.textContent = on ? "Online" : "Offline";
+    n.classList.toggle("off", !on);
+    updateCenterLabel();
+    render();
+  }
+  window.addEventListener("online", netChanged);
+  window.addEventListener("offline", netChanged);
+
+  // ───────────── Safety notice ─────────────
+  const safety = $("#safetyDialog");
+  $("#safetyOk").addEventListener("click", () => { localStorage.setItem("lin-safety", "1"); safety.close(); });
+  $("#safetyAgain").addEventListener("click", () => safety.showModal());
+
+  // ───────────── Boot ─────────────
+  async function boot() {
+    $$(".unit-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.unit === state.units)));
+    fillRadius();
+    if (state.center) drawCenter();
+    updateCenterLabel();
+    netChanged();
+    if (!localStorage.getItem("lin-safety")) safety.showModal();
+
+    // Re-open the last saved area (works with no connection)
+    try {
+      const areas = await DB.all();
+      const last = areas.find((x) => x.id === prefs.lastArea) || (!navigator.onLine ? areas.sort((x, y) => y.createdAt - x.createdAt)[0] : null);
+      if (last) loadArea(last);
+      else if (!navigator.onLine && !areas.length) selectTab("offline");
+    } catch (e) { console.warn(e); }
+
+    // Track position quietly if permission was already granted
+    navigator.permissions?.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") startWatch(); }).catch(() => {});
+
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW failed", e));
+    }
+  }
+  boot();
+
+  // exposed for debugging/tests
+  window.LIN = { state, render, loadArea, scan };
+})();

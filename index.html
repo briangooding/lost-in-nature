@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lost in Nature — wild food, water &amp; medicine finder</title>
+  <meta name="description" content="Find edible plants, fungi, medicinal herbs and likely drinking water around any location. Save areas for offline use.">
+  <meta name="theme-color" content="#2f4a32">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="28" height="28">
+      <h1>Lost in Nature</h1>
+    </div>
+    <div class="top-actions">
+      <span id="netStatus" class="net" title="Connection status">Online</span>
+      <div class="seg" role="group" aria-label="Distance units">
+        <button type="button" data-unit="mi" class="unit-btn">mi</button>
+        <button type="button" data-unit="km" class="unit-btn">km</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="locator" aria-label="Choose an area">
+    <form id="searchForm" class="search" autocomplete="off">
+      <input id="searchInput" type="search" placeholder="Search a place, or enter lat, lng" aria-label="Place or coordinates">
+      <button type="submit" class="btn">Find</button>
+      <button type="button" id="gpsBtn" class="btn ghost" title="Use my current location">◎ My location</button>
+    </form>
+    <div id="searchResults" class="search-results" hidden></div>
+    <div class="scan-row">
+      <label class="radius">Radius
+        <select id="radiusSelect" aria-label="Search radius"></select>
+      </label>
+      <span id="centerLabel" class="center-label">Tap the map to choose a centre point</span>
+      <button type="button" id="scanBtn" class="btn primary" disabled>Scan area</button>
+    </div>
+    <div id="progress" class="progress" hidden>
+      <div class="bar"><span id="progressBar"></span></div>
+      <span id="progressText"></span>
+    </div>
+  </section>
+
+  <main class="layout">
+    <div class="map-wrap">
+      <div id="map" aria-label="Map"></div>
+      <div class="legend" id="legend">
+        <label><input type="checkbox" data-layer="edible" checked><i class="dot edible"></i>Edible plants</label>
+        <label><input type="checkbox" data-layer="fungi" checked><i class="dot fungi"></i>Fungi</label>
+        <label><input type="checkbox" data-layer="medicinal" checked><i class="dot medicinal"></i>Medicinal</label>
+        <label><input type="checkbox" data-layer="water" checked><i class="dot water"></i>Water</label>
+      </div>
+      <button type="button" id="clearFocus" class="clear-focus" hidden>Show everything ✕</button>
+    </div>
+
+    <section class="panel">
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="edible" aria-selected="true">🌿 Edible <span class="count" data-count="edible"></span></button>
+        <button role="tab" data-tab="fungi">🍄 Fungi <span class="count" data-count="fungi"></span></button>
+        <button role="tab" data-tab="water">💧 Water <span class="count" data-count="water"></span></button>
+        <button role="tab" data-tab="medicinal">🌼 Medicinal <span class="count" data-count="medicinal"></span></button>
+        <button role="tab" data-tab="offline">⬇ Offline</button>
+      </nav>
+
+      <div class="area-bar" id="areaBar" hidden>
+        <div>
+          <strong id="areaName"></strong>
+          <span id="areaMeta" class="muted"></span>
+        </div>
+        <button type="button" id="saveBtn" class="btn">⬇ Save for offline</button>
+      </div>
+
+      <div class="toolbar" id="toolbar" hidden>
+        <input id="filterInput" type="search" placeholder="Filter by name" aria-label="Filter results">
+        <select id="sortSelect" aria-label="Sort">
+          <option value="best">Best bet</option>
+          <option value="near">Nearest</option>
+          <option value="count">Most sightings</option>
+          <option value="name">A–Z</option>
+        </select>
+        <label class="check"><input type="checkbox" id="safeOnly"> Lower-risk only</label>
+      </div>
+
+      <div id="tabContent" class="tab-content" role="tabpanel"></div>
+    </section>
+  </main>
+
+  <dialog id="saveDialog">
+    <form method="dialog" class="dialog-body">
+      <h2>Save this area for offline use</h2>
+      <p class="muted">The findings, photos and map tiles are stored on this device, so the app works with no signal. GPS still works offline.</p>
+      <label class="field">Name <input id="saveName" required maxlength="60"></label>
+      <fieldset class="field">
+        <legend>Map detail</legend>
+        <label><input type="radio" name="detail" value="low"> Low <span class="muted" data-est="low"></span></label>
+        <label><input type="radio" name="detail" value="medium" checked> Medium <span class="muted" data-est="medium"></span></label>
+        <label><input type="radio" name="detail" value="high"> High <span class="muted" data-est="high"></span></label>
+      </fieldset>
+      <label class="check"><input type="checkbox" id="savePhotos" checked> Include photos <span class="muted" id="photoEst"></span></label>
+      <div class="dialog-actions">
+        <button value="cancel" class="btn ghost" formnovalidate>Cancel</button>
+        <button value="ok" class="btn primary" id="saveConfirm">Download</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="safetyDialog">
+    <div class="dialog-body">
+      <h2>⚠ Read before you forage</h2>
+      <ul class="safety-list">
+        <li><strong>Never eat anything based on this app alone.</strong> Sightings are other people's observations: a plant was seen nearby, not guaranteed safe, present now, or identified correctly.</li>
+        <li>Some plants and fungi have <strong>deadly lookalikes</strong>. Each entry lists them. Confirm every feature, and if in doubt, leave it out.</li>
+        <li><strong>Treat all wild water.</strong> Boil it (1 minute at a rolling boil; 3 minutes above 2,000 m / 6,500 ft) or use a filter plus purification tablets. Even clear springs can carry parasites.</li>
+        <li>Medicinal notes describe traditional uses, not medical advice. Check for interactions, pregnancy and allergies.</li>
+        <li>Respect private land, protected areas and local foraging laws. Take no more than 10% of a patch.</li>
+      </ul>
+      <div class="dialog-actions">
+        <button type="button" class="btn primary" id="safetyOk">I understand</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <footer class="foot">
+    Observations &amp; photos: <a href="https://www.inaturalist.org" target="_blank" rel="noopener">iNaturalist</a> contributors (photo licences shown per image).
+    Water &amp; map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.
+    <button type="button" class="linkish" id="safetyAgain">Safety notes</button>
+  </footer>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="js/species.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/sources.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

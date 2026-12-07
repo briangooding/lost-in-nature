@@ -1,0 +1,62 @@
+# Lost in Nature
+
+A web app for finding **edible plants, edible and medicinal fungi, medicinal herbs, and likely sources of drinking water** around any location. You can save an area in advance and use it with no signal.
+
+It has no backend and no build step, and needs no API keys: just static files you can host anywhere.
+
+## What it does
+
+- **Choose an area:** search a place, tap the map, enter `lat, lng`, or use your GPS. Pick a radius (0.5–25 mi or 1–40 km). The **mi/km** switch in the top-right changes every distance in the app.
+- **Scan area:** pulls real records for that circle:
+  - 🌿 **Edible**, 🍄 **Fungi** and 🌼 **Medicinal** tabs: research-grade [iNaturalist](https://www.inaturalist.org) sightings, matched against a curated guide of ~100 species. Each card has a photo, the parts used, season, preparation, medicinal uses, **dangerous lookalikes**, a risk rating, how many times it has been recorded here, and the nearest sighting (distance and compass direction).
+  - 💧 **Water:** taps, springs, wells, streams, rivers and lakes mapped in [OpenStreetMap](https://www.openstreetmap.org), each with a *drinkable-source likelihood* score (a mapped tap scores higher than a spring, which beats a stream, then a lake, then a pond). Seasonal, disused, private or "not drinkable" tags lower the score. The tab also lists water-loving plants recorded nearby, treatment advice, and tips for finding water where nothing is mapped.
+- **Map:** colour-coded sightings and water. **Show on map** zooms to one species or source.
+- **Save for offline:** stores the findings, photos and map tiles on your device. With no connection the app opens straight to your saved area, and GPS still works, so distances and directions are measured from where you're standing.
+
+## Using it offline (important)
+
+1. While online, scan the area you're heading to, then press **⬇ Save for offline** and choose the map detail level.
+2. Install the app: in your phone browser's menu, choose **Add to Home Screen** (iOS Safari) or **Install app** (Android Chrome).
+3. With no signal, open it from your home screen. Your saved areas are under the **⬇ Offline** tab.
+
+Re-save an area (**↻ Refresh offline copy**) before each trip to update it.
+
+## Running it
+
+The service worker (which provides offline mode) only runs over `https://` or on `localhost`, not from a `file://` path.
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000.
+
+### Hosting on GitHub Pages
+
+In the repository, go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, pick the branch and `/ (root)`, then save. The app will be at `https://<user>.github.io/lost-in-nature/`.
+
+## How the data works, and its limits
+
+- **Sightings are not guarantees.** iNaturalist records show where people have photographed something, not what is there today. No records doesn't mean it isn't there. Some observers blur their locations by a few km (shown in the popup).
+- **The guide decides what counts.** iNaturalist doesn't say whether a species is edible. `js/species.js` holds that knowledge. An entry matches either a whole genus (used only where the genus is broadly safe, e.g. *Rubus*) or one exact species. Edit that file to add regional species.
+- **Water depends on OpenStreetMap coverage**, which is excellent in some places and thin in others.
+- **Map tiles** come from the volunteer-run OpenStreetMap servers. Offline downloads are capped at 2,500 tiles per area and fetched 4 at a time, to stay within their [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). For heavy use, change `TILE_URL` in `js/sources.js` to a tile provider you have an account with.
+
+## ⚠ Safety
+
+Never eat a wild plant or fungus based on this app alone; several have deadly lookalikes, which every card lists. Treat all wild water (boil it, or filter plus disinfect). Medicinal notes describe traditional uses, not medical advice.
+
+## Files
+
+| Path | Purpose |
+| --- | --- |
+| `index.html` | Page structure |
+| `css/styles.css` | Styles (light & dark) |
+| `js/species.js` | Curated field guide: edibility, medicine, lookalikes, risk |
+| `js/sources.js` | iNaturalist, Overpass (OSM water), Nominatim search, geo and tile maths |
+| `js/db.js` | IndexedDB storage for saved areas |
+| `js/app.js` | Map, tabs, cards, units, GPS, offline save and restore |
+| `sw.js` | Service worker: app shell, offline tiles and photos |
+| `vendor/leaflet/` | Leaflet 1.9.4 map library (bundled so the map works offline) |
+
+Data: observations and photos © iNaturalist contributors (licence shown with each photo); map and water data © OpenStreetMap contributors (ODbL).
