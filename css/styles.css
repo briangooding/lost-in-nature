@@ -309,3 +309,7 @@ html, body { overflow-x: hidden; }
 .src-line { font-size: 12px; margin: 6px 0; }
 .verify-out ul { margin: 6px 0 4px 18px; padding: 0; }
 .land-here .linkish { font-size: 12px; margin-left: 4px; }
+
+/* map tap pop-up: land at that spot + Search here */
+.here-pop { display: grid; gap: 6px; min-width: 170px; font-size: 13px; }
+.here-pop .btn { justify-self: start; }

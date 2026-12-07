@@ -82,8 +82,10 @@
   L.tileLayer(Sources.TILE_URL, {
     maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
-  const renderer = L.canvas({ padding: 0.3 });
-  const layers = { edible: L.layerGroup(), fungi: L.layerGroup(), insects: L.layerGroup(), medicinal: L.layerGroup(), water: L.layerGroup() };
+  // Fingers are less precise than a mouse: on touch screens a dot answers taps further from its centre
+  const COARSE = matchMedia("(pointer: coarse)").matches;
+  const renderer = L.canvas({ padding: 0.3, tolerance: COARSE ? 10 : 5 });
+  const layers = { edible: L.featureGroup(), fungi: L.featureGroup(), insects: L.featureGroup(), medicinal: L.featureGroup(), water: L.featureGroup() }; // feature groups pass clicks up from their dots
   Object.values(layers).forEach((l) => l.addTo(map));
   // land polygons sit in their own pane, under the sightings and water
   map.createPane("land").style.zIndex = 350;
@@ -126,9 +128,9 @@
     // draw big areas first so small ones (inholdings, parks) stay clickable on top
     for (const p of [...polys].sort((a, b) => b.area - a.area)) {
       const col = LAND[p.cls].color;
-      L.polygon(p.rings, { renderer: landRenderer, pane: "land", color: col, weight: 1, opacity: 0.7,
+      // not clickable itself: a tap anywhere shows the land there (see the map click handler)
+      L.polygon(p.rings, { renderer: landRenderer, pane: "land", color: col, weight: 1, opacity: 0.7, interactive: false,
         fillColor: col, fillOpacity: p.cls === "private" ? 0.1 : 0.18 })
-        .bindPopup(() => `<strong>${esc(p.name || p.label)}</strong><br>${LAND[p.cls].label}${p.name ? " · " + esc(p.label) : ""}${p.owner ? "<br>Managed by " + esc(p.owner) : ""}<br><span style="color:#777">Source: ${esc(p.src)}</span>`)
         .addTo(landLayer);
     }
   }
@@ -209,8 +211,57 @@
     else youMarker.setLatLng(ll);
   }
 
+  /*
+   * Tapping the map never moves the search by itself: a near-miss on a small dot
+   * used to start a whole new scan somewhere else. Instead a tap
+   *   1. opens the nearest found item within finger reach, or
+   *   2. shows what land is there, with a "Search here" button.
+   * Long-press (right-click with a mouse) or dragging the pin moves the search directly.
+   */
+  const SNAP_PX = COARSE ? 28 : 18;
+  let layerClickAt = 0;
+  Object.values(layers).forEach((g) => g.on("click", () => { layerClickAt = Date.now(); }));
+
+  function nearestFinding(latlng) {
+    const p = map.latLngToLayerPoint(latlng);
+    let best = null, bestD = SNAP_PX;
+    for (const g of Object.values(layers)) {
+      if (!map.hasLayer(g)) continue;
+      g.eachLayer((m) => {
+        let d, at;
+        if (m.getLatLng) { at = m.getLatLng(); d = map.latLngToLayerPoint(at).distanceTo(p); }
+        else if (m.closestLayerPoint) { const c = m.closestLayerPoint(p); if (!c) return; d = c.distance; at = map.layerPointToLatLng(c); }
+        if (d != null && d < bestD) { bestD = d; best = { m, at }; }
+      });
+    }
+    return best;
+  }
+
+  function searchHerePopup(latlng) {
+    const el = document.createElement("div");
+    el.className = "here-pop";
+    const a = state.area;
+    let land = "";
+    if (a?.land) {
+      const l = landAt(latlng.lat, latlng.lng);
+      land = `<div>${landBadge(l)}</div>${l.poly ? `<div class="muted">${esc([l.poly.name, l.poly.label, l.poly.owner && "managed by " + l.poly.owner].filter(Boolean).join(" · "))}</div>` : ""}`;
+    }
+    const online = navigator.onLine;
+    el.innerHTML = `${land}<div class="muted">${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}</div>`
+      + (online ? `<button type="button" class="btn small primary">📍 Search here</button>` : `<div class="muted">Searching a new spot needs a connection.</div>`);
+    if (online) el.querySelector("button").addEventListener("click", () => { map.closePopup(); setCenter({ lat: latlng.lat, lng: latlng.lng }, ""); });
+    L.popup({ className: "here-popup", autoPan: false }).setLatLng(latlng).setContent(el).openOn(map);
+  }
+
   map.on("click", (e) => {
-    if (state.area?.saved && !navigator.onLine) return; // keep the offline area in view
+    if (Date.now() - layerClickAt < 300) return; // the tap landed on a dot, which opened its own details
+    const hit = nearestFinding(e.latlng);
+    if (hit) { hit.m.openPopup(hit.at); return; }
+    searchHerePopup(e.latlng);
+  });
+  map.on("contextmenu", (e) => {
+    if (!navigator.onLine) return searchHerePopup(e.latlng);
+    map.closePopup();
     setCenter({ lat: e.latlng.lat, lng: e.latlng.lng }, "");
   });
 
@@ -225,7 +276,7 @@
   }
   function updateCenterLabel() {
     const lbl = $("#centerLabel");
-    if (!state.center) { lbl.textContent = "Tap the map, search, or use your location to choose a centre point"; }
+    if (!state.center) { lbl.textContent = "Search, use your location, or tap the map and choose Search here"; }
     else lbl.textContent = `Centre: ${state.placeName} · ${fmtRadius(state.radiusKm)} radius`;
     $("#scanBtn").disabled = !state.center || !navigator.onLine;
     $("#scanBtn").textContent = state.area ? "Rescan" : "Scan area";
@@ -629,7 +680,7 @@
     const el = $("#tabContent");
     if (state.tab === "offline") return renderOffline(el);
     if (!a) {
-      el.innerHTML = `<div class="empty"><div class="big">🧭</div><p>Choose a centre point (search, tap the map, or use <b>My location</b>), pick a radius, then press <b>Scan area</b>.</p>
+      el.innerHTML = `<div class="empty"><div class="big">🧭</div><p>Choose a centre point: search, use <b>My location</b>, or tap the map and choose <b>📍 Search here</b>. The area is scanned automatically.</p>
         <p class="muted">Going somewhere without signal? Scan the area first, then <b>Save for offline</b>.</p></div>`;
       return;
     }
@@ -954,5 +1005,5 @@
   boot();
 
   // exposed for debugging/tests
-  window.LIN = { state, render, loadArea, scan };
+  window.LIN = { state, render, loadArea, scan, map };
 })();
