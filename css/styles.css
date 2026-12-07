@@ -12,6 +12,7 @@
   --fungi: #a0522d;
   --medicinal: #7b4fa3;
   --water: #1f78b4;
+  --insects: #c28a00;
   --danger: #b3261e;
   --danger-bg: #fbe9e7;
   --warn: #8a5a00;
@@ -37,6 +38,7 @@
     --fungi: #d98b5f;
     --medicinal: #b892dc;
     --water: #5fb0e8;
+    --insects: #e8c15a;
     --danger: #ff8a80;
     --danger-bg: #3a1d1b;
     --warn: #f3c76b;
@@ -126,7 +128,7 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--brand
 .legend label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .dot.edible { background: var(--edible); } .dot.fungi { background: var(--fungi); }
-.dot.medicinal { background: var(--medicinal); } .dot.water { background: var(--water); }
+.dot.medicinal { background: var(--medicinal); } .dot.water { background: var(--water); } .dot.insects { background: var(--insects); }
 .clear-focus {
   position: absolute; top: 10px; right: 10px; z-index: 500; border: 0; border-radius: 99px;
   background: var(--ink); color: var(--bg); padding: 6px 12px; font-size: 13px; cursor: pointer; box-shadow: var(--shadow);
@@ -270,3 +272,4 @@ html, body { overflow-x: hidden; }
 .land-here.land-restricted { border-color: var(--land-restricted); }
 .land-here.land-private { border-color: var(--land-private); }
 .land-here.land-unmapped { border-color: var(--land-unmapped); }
+.badge.nearby { background: var(--surface-2); color: var(--muted); border: 1px dashed var(--muted); }

@@ -46,7 +46,7 @@ window.Sources = (() => {
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   ];
   const NOMINATIM = "https://nominatim.openstreetmap.org/search";
-  const PLANTAE = 47126, FUNGI = 47170;
+  const PLANTAE = 47126, FUNGI = 47170, INSECTA = 47158;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // One scan at a time: starting a new scan aborts the previous scan's requests.
@@ -54,8 +54,17 @@ window.Sources = (() => {
   function newScan() { ctrl?.abort(); ctrl = new AbortController(); return ctrl.signal; }
   const sig = () => ctrl?.signal;
 
+  // iNaturalist asks API users to stay around 1 request per second
+  let lastInat = 0;
+  async function inatThrottle() {
+    const wait = lastInat + 700 - Date.now();
+    lastInat = Date.now() + Math.max(0, wait);
+    if (wait > 0) await sleep(wait);
+  }
+
   async function getJson(url, tries = 3, signal = sig()) {
     for (let i = 0; i < tries; i++) {
+      if (url.startsWith(INAT)) await inatThrottle();
       const res = await fetch(url, { headers: { Accept: "application/json" }, signal });
       if (res.ok) return res.json();
       // iNaturalist rate-limits bursts; back off and retry
@@ -103,20 +112,27 @@ window.Sources = (() => {
   /** Which curated species have been observed inside the circle? */
   async function inatSpecies(c, radiusKm, onStep) {
     const out = [];
-    for (let page = 1; page <= 4; page++) {
-      onStep?.(`Checking plant & fungus records (page ${page})…`);
-      const data = await getJson(`${INAT}/v1/observations/species_counts?` + qs({
-        lat: c.lat, lng: c.lng, radius: radiusKm.toFixed(2),
-        taxon_id: `${PLANTAE},${FUNGI}`, quality_grade: "research",
-        per_page: 500, page,
-      }));
-      out.push(...data.results);
-      if (data.results.length < 500) break;
-      await sleep(800); // be polite to the iNaturalist API (~1 req/sec)
+    // Insects get their own query: they're recorded in such numbers that they'd
+    // crowd plants and fungi out of a combined, count-sorted result.
+    const groups = [{ ids: `${PLANTAE},${FUNGI}`, pages: 4, what: "plant & fungus" }, { ids: `${INSECTA}`, pages: 2, what: "insect" }];
+    for (const g of groups) {
+      for (let page = 1; page <= g.pages; page++) {
+        onStep?.(`Checking ${g.what} records (page ${page})…`);
+        const data = await getJson(`${INAT}/v1/observations/species_counts?` + qs({
+          lat: c.lat, lng: c.lng, radius: radiusKm.toFixed(2),
+          taxon_id: g.ids, quality_grade: "research",
+          per_page: 500, page,
+        }));
+        out.push(...data.results);
+        if (data.results.length < 500) break;
+      }
     }
     const taxa = [];
+    const seen = new Set();
     for (const r of out) {
       const t = r.taxon;
+      if (!t || seen.has(t.id)) continue; // never count a species twice
+      seen.add(t.id);
       const entry = window.SPECIES_INDEX.match(t?.name);
       if (!entry) continue;
       const p = t.default_photo;
@@ -129,12 +145,11 @@ window.Sources = (() => {
   }
 
   /** Exact sighting locations for the matched taxa (for the map and distances). */
-  async function inatObservations(c, radiusKm, taxonIds, onStep) {
+  async function inatObservations(c, radiusKm, taxonIds, onStep, MAX = 2000) {
     const obs = [];
     const seen = new Set();
     const chunks = [];
     for (let i = 0; i < taxonIds.length; i += 120) chunks.push(taxonIds.slice(i, i + 120));
-    const MAX = 2000;
     for (let ci = 0; ci < chunks.length && obs.length < MAX; ci++) {
       for (let page = 1; page <= 5 && obs.length < MAX; page++) {
         onStep?.(`Locating sightings… ${obs.length}`);
@@ -159,7 +174,6 @@ window.Sources = (() => {
           obs.push({ id: o.id, lat: +lat.toFixed(5), lng: +lng.toFixed(5), t: o.taxon.id, d: o.observed_on || "", o: !!o.obscured });
         }
         if (results.length < 200) break;
-        await sleep(800);
       }
     }
     return obs;
@@ -465,6 +479,77 @@ window.Sources = (() => {
     return best;
   }
 
+  // ───────────── Fallback: nearest adjacent data with likely habitat overlap ─────────────
+  /** Elevations (m) for [{lat,lng}] via Open-Meteo (free, no key; up to 100 points per call). */
+  async function elevations(points) {
+    const out = [];
+    for (let i = 0; i < points.length; i += 100) {
+      const chunk = points.slice(i, i + 100);
+      const d = await getJson("https://api.open-meteo.com/v1/elevation?" + qs({
+        latitude: chunk.map((p) => p.lat.toFixed(4)).join(","), longitude: chunk.map((p) => p.lng.toFixed(4)).join(","),
+      }), 2);
+      out.push(...(d.elevation || []));
+    }
+    return out;
+  }
+
+  /**
+   * When the area has few or no guide species on record, widen the search step by
+   * step and keep species recorded at a similar elevation: within a region,
+   * elevation is the strongest single driver of climate and habitat.
+   */
+  async function nearbySpecies(c, radiusKm, haveIds, onStep, want = 5) {
+    let R = radiusKm, extra = [];
+    for (const mult of [3, 10, 30]) {
+      R = Math.min(radiusKm * mult, 160);
+      onStep?.(`Few records here. Checking up to ${Math.round(R)} km away…`);
+      const t = await inatSpecies(c, R);
+      extra = t.filter((x) => !haveIds.has(x.id));
+      if (extra.length + haveIds.size >= want || R >= 160) break;
+    }
+    if (!extra.length) return { radiusKm: R, taxa: [], obs: [], centerElev: null };
+    onStep?.("Locating nearby records…");
+    const obs = await inatObservations(c, R, extra.map((t) => t.id), onStep, 600);
+    // nearest record of each species to the centre
+    const nearest = new Map();
+    for (const o of obs) {
+      const d = window.Geo.distKm(c, o);
+      if (d <= radiusKm) continue; // inside the area would have been found already
+      const cur = nearest.get(o.t);
+      if (!cur || d < cur.km) nearest.set(o.t, { o, km: d });
+    }
+    const located = extra.filter((t) => nearest.has(t.id));
+    let centerElev = null, elevs = null;
+    try {
+      onStep?.("Comparing elevations (habitat match)…");
+      const e = await elevations([c, ...located.map((t) => nearest.get(t.id).o)]);
+      centerElev = e[0];
+      elevs = e.slice(1);
+    } catch (e) { if (e.name === "AbortError") throw e; /* elevation is a bonus; carry on without it */ }
+    const taxa = [];
+    located.forEach((t, i) => {
+      const n = nearest.get(t.id);
+      const dElev = elevs && centerElev != null && elevs[i] != null ? Math.round(elevs[i] - centerElev) : null;
+      const habitat = dElev == null ? "unknown" : Math.abs(dElev) <= 300 ? "similar" : Math.abs(dElev) <= 800 ? "different" : "unlikely";
+      if (habitat === "unlikely") return; // probably a different habitat zone (e.g. mountain vs valley)
+      taxa.push({ ...t, nb: { km: +n.km.toFixed(2), dElev, habitat } });
+    });
+    const keep = new Set(taxa.map((t) => t.id));
+    return { radiusKm: R, taxa, obs: obs.filter((o) => keep.has(o.t)), centerElev };
+  }
+
+  /** Nearest mapped water just outside the area, when none is mapped inside it. */
+  async function nearbyWater(c, radiusKm, onStep) {
+    const R = Math.min(Math.max(radiusKm * 4, 10), 40);
+    onStep?.(`No water mapped here. Checking up to ${Math.round(R)} km away…`);
+    const items = await water(c, R);
+    const dist = (w) => w.pt ? window.Geo.distKm(c, { lat: w.pt[0], lng: w.pt[1] }) : (window.Geo.nearestOnLines(w.lines, c)?.km ?? Infinity);
+    return items.map((w) => ({ ...w, outside: true, outKm: dist(w) }))
+      .filter((w) => w.outKm > radiusKm)
+      .sort((a, b) => (a.outKm - a.score / 20) - (b.outKm - b.score / 20))
+      .slice(0, 25);
+  }
+
   async function geocode(q) {
     const data = await getJson(`${NOMINATIM}?` + qs({ format: "jsonv2", q, limit: 6 }), 1, undefined);
     return data.map((d) => ({ name: d.display_name, lat: +d.lat, lng: +d.lon }));
@@ -499,5 +584,5 @@ window.Sources = (() => {
     return { urls, maxZoom: maxZ };
   }
 
-  return { newScan, inatSpecies, inatObservations, water, land, landAt, classifyLand, classifyPadus, geocode, tileUrls, TILE_URL, WATER_TYPES };
+  return { newScan, nearbySpecies, nearbyWater, elevations, inatSpecies, inatObservations, water, land, landAt, classifyLand, classifyPadus, geocode, tileUrls, TILE_URL, WATER_TYPES };
 })();

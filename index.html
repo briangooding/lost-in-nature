@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Lost in Nature — wild food, water &amp; medicine finder</title>
-  <meta name="description" content="Find edible plants, fungi, medicinal herbs and likely drinking water around any location. Save areas for offline use.">
+  <meta name="description" content="Find edible plants, fungi, insects, medicinal herbs and likely drinking water around any location. Save areas for offline use.">
   <meta name="theme-color" content="#2f4a32">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -53,6 +53,7 @@
       <div class="legend" id="legend">
         <label><input type="checkbox" data-layer="edible" checked><i class="dot edible"></i>Edible plants</label>
         <label><input type="checkbox" data-layer="fungi" checked><i class="dot fungi"></i>Fungi</label>
+        <label><input type="checkbox" data-layer="insects" checked><i class="dot insects"></i>Insects</label>
         <label><input type="checkbox" data-layer="medicinal" checked><i class="dot medicinal"></i>Medicinal</label>
         <label><input type="checkbox" data-layer="water" checked><i class="dot water"></i>Water</label>
         <label class="land-key"><input type="checkbox" data-layer="land" checked>Land:
@@ -65,6 +66,7 @@
       <nav class="tabs" role="tablist">
         <button role="tab" data-tab="edible" aria-selected="true">🌿 Edible <span class="count" data-count="edible"></span></button>
         <button role="tab" data-tab="fungi">🍄 Fungi <span class="count" data-count="fungi"></span></button>
+        <button role="tab" data-tab="insects">🦗 Insects <span class="count" data-count="insects"></span></button>
         <button role="tab" data-tab="water">💧 Water <span class="count" data-count="water"></span></button>
         <button role="tab" data-tab="medicinal">🌼 Medicinal <span class="count" data-count="medicinal"></span></button>
         <button role="tab" data-tab="offline">⬇ Offline</button>
