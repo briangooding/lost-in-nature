@@ -85,6 +85,11 @@ button { font: inherit; color: inherit; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
 .seg button { border: 0; background: transparent; padding: 5px 12px; cursor: pointer; font-weight: 600; font-size: 13px; }
 .seg button[aria-pressed="true"] { background: var(--brand-tint); color: var(--brand-ink); }
+/* Light/dark switch: shows the moon in light mode (tap for dark) and the sun in dark mode. */
+.theme-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.theme-btn:hover { background: var(--brand-tint); }
+.theme-btn .i-sun, :root[data-theme=dark] .theme-btn .i-moon { display: none; }
+:root[data-theme=dark] .theme-btn .i-sun { display: block; }
 
 /* ── Buttons & inputs ── */
 .btn {

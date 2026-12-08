@@ -320,6 +320,19 @@
   }
   $$(".unit-btn").forEach((b) => b.addEventListener("click", () => setUnits(b.dataset.unit)));
 
+  // Light is the default; dark is a choice remembered on this device.
+  function setTheme(dark) {
+    const root = document.documentElement;
+    if (dark) root.setAttribute("data-theme", "dark"); else root.removeAttribute("data-theme");
+    const label = dark ? "Switch to light mode" : "Switch to dark mode";
+    $("#themeBtn").setAttribute("aria-label", label);
+    $("#themeBtn").title = label;
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#1c241d" : "#e8f5e9";
+    try { localStorage.setItem("lin-theme", dark ? "dark" : "light"); } catch (e) {}
+  }
+  setTheme(document.documentElement.dataset.theme === "dark");
+  $("#themeBtn").addEventListener("click", () => setTheme(document.documentElement.dataset.theme !== "dark"));
+
   // Search: place names (online) or raw coordinates (works offline)
   $("#searchForm").addEventListener("submit", async (e) => {
     e.preventDefault();
