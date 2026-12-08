@@ -6,10 +6,20 @@
   const KM_PER_MI = 1.609344;
   const RADII = { mi: [0.5, 1, 2, 3, 5, 10, 15, 25], km: [1, 2, 3, 5, 10, 15, 25, 40] };
   const PAGE = 40;
+  const INSECT_RULES = `<div class="callout warn"><b>Insect rules.</b> <b>Cook everything</b> (roast, fry or boil): raw insects can carry parasites.
+    Remove legs and wings from grasshoppers and crickets. <b>Avoid</b> brightly coloured, hairy or foul-smelling insects, and anything that stings or bites hard;
+    also avoid ticks, flies, mosquitoes, carrion beetles and blister beetles. Don't collect where pesticides may have been sprayed.
+    <b>Shellfish allergy?</b> Insects can trigger the same reaction.</div>`;
   const SPECIES_BY_SCI = new Map(window.SPECIES.map((s) => [s.sci, s]));
   const WATER_PLANTS = new Set(["Typha", "Salix", "Nasturtium officinale", "Ipomoea aquatica"]);
   const RISK_LABEL = { low: "Lower risk", medium: "Caution", high: "Deadly lookalikes" };
   const RISK_PEN = { low: 0, medium: 4, high: 10 };
+  const LAND = {
+    public:     { label: "Public land",  short: "Public",     color: "#2e7d32" },
+    restricted: { label: "Restricted",   short: "Restricted", color: "#e08e0b" },
+    private:    { label: "Private land", short: "Private",    color: "#c62828" },
+    unmapped:   { label: "Not mapped: assume private", short: "Unmapped", color: "#8a8a8a" },
+  };
 
   const prefs = JSON.parse(localStorage.getItem("lin-prefs") || "{}");
   const defaultUnits = prefs.units || (navigator.language === "en-US" ? "mi" : "km");
@@ -24,10 +34,13 @@
     filter: "",
     sort: "best",
     safeOnly: false,
-    loading: false,    // a scan is in progress; the results panel shows a loader
     focus: null,       // { kind: "species"|"water", key }
     shown: {},          // tab -> how many cards are visible
-    layers: { edible: true, fungi: true, medicinal: true, water: true },
+    layers: { edible: true, fungi: true, insects: true, medicinal: true, water: true, land: true },
+    publicOnly: false,  // only count sightings / water on public land
+    landCache: new Map(),
+    openCards: new Set(), // cards stay open while results stream in
+    verifying: new Set(), // spots being checked live right now
   };
   const savePrefs = () => localStorage.setItem("lin-prefs", JSON.stringify({
     units: state.units, radiusKm: state.radiusKm, center: state.center, placeName: state.placeName, lastArea: state.area?.saved ? state.area.id : prefs.lastArea,
@@ -69,13 +82,62 @@
   L.tileLayer(Sources.TILE_URL, {
     maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
-  const renderer = L.canvas({ padding: 0.3 });
-  const layers = { edible: L.layerGroup(), fungi: L.layerGroup(), medicinal: L.layerGroup(), water: L.layerGroup() };
+  // Fingers are less precise than a mouse: on touch screens a dot answers taps further from its centre
+  const COARSE = matchMedia("(pointer: coarse)").matches;
+  const renderer = L.canvas({ padding: 0.3, tolerance: COARSE ? 10 : 5 });
+  const layers = { edible: L.featureGroup(), fungi: L.featureGroup(), insects: L.featureGroup(), medicinal: L.featureGroup(), water: L.featureGroup() }; // feature groups pass clicks up from their dots
   Object.values(layers).forEach((l) => l.addTo(map));
+  // land polygons sit in their own pane, under the sightings and water
+  map.createPane("land").style.zIndex = 350;
+  const landRenderer = L.canvas({ pane: "land", padding: 0.3 });
+  const landLayer = L.layerGroup().addTo(map);
+
+  const ptKey = (lat, lng) => lat.toFixed(5) + "," + lng.toFixed(5);
+  /**
+   * Land class at a point. Each source (OpenStreetMap, and PAD-US in the US) gives
+   * its own answer from the smallest area it maps there. If they agree, that's
+   * shown as "2 sources"; if they disagree, the more restrictive answer wins.
+   * A live "Verify land" check at that exact spot overrides both.
+   */
+  function landAt(lat, lng) {
+    const a = state.area;
+    const key = ptKey(lat, lng);
+    const v = a?.verified?.[key];
+    if (v) return { cls: v.cls, poly: v.cls === "unmapped" ? null : v.poly, agree: v.agree, conflict: v.conflict, verified: v };
+    const polys = a?.land?.polys;
+    if (!polys?.length) return { cls: "unmapped", poly: null };
+    let r = state.landCache.get(key);
+    if (!r) {
+      const by = Sources.landAtBySource(polys, lat, lng);
+      const answers = Object.entries(by).map(([src, p]) => (p ? { src, cls: p.cls, label: p.label, name: p.name, owner: p.owner } : { src, cls: null }));
+      const c = Sources.combineLand(answers);
+      r = { cls: c.cls, poly: c.cls === "unmapped" ? null : c.poly, agree: c.agree, conflict: c.conflict };
+      state.landCache.set(key, r);
+    }
+    return r;
+  }
+  const landBadge = (l) => `<span class="badge land-${l.cls}" title="${esc(landTitle(l))}">${LAND[l.cls].short} land${
+    l.verified ? " ✓" : l.conflict ? " · sources disagree" : l.agree ? " · 2 sources" : ""}</span>`;
+  const landTitle = (l) => (l.poly ? [l.poly.label, l.poly.name, l.poly.owner].filter(Boolean).join(" · ") : "No public land mapped here: treat as private and ask permission")
+    + (l.verified ? " (checked live)" : l.conflict ? " (sources disagree, so the more restrictive answer is shown)" : l.agree ? " (OpenStreetMap and PAD-US agree)" : "");
+
+  function drawLand() {
+    landLayer.clearLayers();
+    const polys = state.area?.land?.polys;
+    if (!polys || !state.layers.land) return;
+    // draw big areas first so small ones (inholdings, parks) stay clickable on top
+    for (const p of [...polys].sort((a, b) => b.area - a.area)) {
+      const col = LAND[p.cls].color;
+      // not clickable itself: a tap anywhere shows the land there (see the map click handler)
+      L.polygon(p.rings, { renderer: landRenderer, pane: "land", color: col, weight: 1, opacity: 0.7, interactive: false,
+        fillColor: col, fillOpacity: p.cls === "private" ? 0.1 : 0.18 })
+        .addTo(landLayer);
+    }
+  }
   let centerMarker = null, radiusCircle = null, youMarker = null;
   const COLORS = () => {
     const cs = getComputedStyle(document.documentElement);
-    return { edible: cs.getPropertyValue("--edible").trim(), fungi: cs.getPropertyValue("--fungi").trim(),
+    return { edible: cs.getPropertyValue("--edible").trim(), fungi: cs.getPropertyValue("--fungi").trim(), insects: cs.getPropertyValue("--insects").trim(),
       medicinal: cs.getPropertyValue("--medicinal").trim(), water: cs.getPropertyValue("--water").trim() };
   };
 
@@ -86,12 +148,13 @@
       centerMarker = L.marker(ll, { draggable: true, title: "Search centre" }).addTo(map);
       centerMarker.on("dragend", () => { const p = centerMarker.getLatLng(); setCenter({ lat: p.lat, lng: p.lng }, ""); });
     } else centerMarker.setLatLng(ll);
-    if (!radiusCircle) radiusCircle = L.circle(ll, { radius: state.radiusKm * 1000, color: "#2f4a32", weight: 2, fillOpacity: 0.04, dashArray: "6 6", interactive: false }).addTo(map);
+    if (!radiusCircle) radiusCircle = L.circle(ll, { radius: state.radiusKm * 1000, color: "#4caf50", weight: 2, fillOpacity: 0.04, dashArray: "6 6", interactive: false }).addTo(map);
     else { radiusCircle.setLatLng(ll); radiusCircle.setRadius(state.radiusKm * 1000); }
   }
 
   function layerFor(entry) {
-    if (entry.kind === "fungus") return "fungi";
+    if (entry.kind === "fungus") return entry.uses.includes("edible") ? "fungi" : "medicinal"; // e.g. turkey tail, chaga: medicine, not food
+    if (entry.kind === "insect") return "insects";
     return entry.uses.includes("edible") ? "edible" : "medicinal";
   }
 
@@ -110,8 +173,15 @@
       const entry = SPECIES_BY_SCI.get(t.sci);
       const layer = layerFor(entry);
       if (!f && !state.layers[layer]) continue;
-      const m = L.circleMarker([o.lat, o.lng], { renderer, radius: 6, color: "#fff", weight: 1.5, fillColor: col[layer], fillOpacity: 0.9 });
-      m.bindPopup(() => `<strong>${esc(t.common || entry.name)}</strong><br><i>${esc(t.name)}</i><br>${o.d ? "Seen " + esc(o.d) : ""}${o.o ? "<br><span style='color:#a65'>Location blurred by observer (±few km)</span>" : ""}<br><a href="https://www.inaturalist.org/observations/${o.id}" target="_blank" rel="noopener">View record ↗</a>`);
+      if (!entry) continue;
+      if (state.publicOnly && landAt(o.lat, o.lng).cls !== "public") continue;
+      const m = t.nb
+        ? L.circleMarker([o.lat, o.lng], { renderer, radius: 5, color: col[layer], weight: 1.5, fillColor: col[layer], fillOpacity: 0.25 }) // borrowed from a nearby area
+        : L.circleMarker([o.lat, o.lng], { renderer, radius: 6, color: "#fff", weight: 1.5, fillColor: col[layer], fillOpacity: 0.9 });
+      m.bindPopup(() => `<strong>${esc(t.common || entry.name)}</strong><br><i>${esc(t.name)}</i><br>${a.land ? landBadge(landAt(o.lat, o.lng)) + "<br>" : ""}${o.d ? (o.src === "gbif" && o.kind === "specimen" ? "Collected " : "Seen ") + esc(o.d) : ""}${o.o ? "<br><span style='color:#a65'>Location blurred by observer (±few km)</span>" : ""}`
+        + (o.src === "gbif"
+          ? `<br><span style="color:#777">GBIF ${esc(o.kind)}${o.ds ? " · " + esc(o.ds) : ""}</span><br><a href="https://www.gbif.org/occurrence/${o.gbifKey}" target="_blank" rel="noopener">View record ↗</a>`
+          : `<br><span style="color:#777">iNaturalist observation</span><br><a href="https://www.inaturalist.org/observations/${o.id}" target="_blank" rel="noopener">View record ↗</a>`));
       m.addTo(layers[layer]);
       if (f) bounds.push([o.lat, o.lng]);
     }
@@ -119,6 +189,7 @@
       for (const w of a.water) {
         if (f && f.key !== w.id) continue;
         if (!f && !state.layers.water) continue;
+        if (!f && state.publicOnly && w.pt && landAt(w.pt[0], w.pt[1]).cls !== "public") continue;
         const popup = () => `<strong>${w.icon} ${esc(w.name || w.label)}</strong><br>${esc(w.label)} · likelihood ${w.score}/100<br><a href="https://www.openstreetmap.org/${w.id}" target="_blank" rel="noopener">OSM record ↗</a>`;
         if (w.lines) {
           const pl = L.polyline(w.lines, { renderer, color: col.water, weight: w.type === "river" ? 4 : 2.5, opacity: 0.85 }).bindPopup(popup).addTo(layers.water);
@@ -140,8 +211,57 @@
     else youMarker.setLatLng(ll);
   }
 
+  /*
+   * Tapping the map never moves the search by itself: a near-miss on a small dot
+   * used to start a whole new scan somewhere else. Instead a tap
+   *   1. opens the nearest found item within finger reach, or
+   *   2. shows what land is there, with a "Search here" button.
+   * Long-press (right-click with a mouse) or dragging the pin moves the search directly.
+   */
+  const SNAP_PX = COARSE ? 28 : 18;
+  let layerClickAt = 0;
+  Object.values(layers).forEach((g) => g.on("click", () => { layerClickAt = Date.now(); }));
+
+  function nearestFinding(latlng) {
+    const p = map.latLngToLayerPoint(latlng);
+    let best = null, bestD = SNAP_PX;
+    for (const g of Object.values(layers)) {
+      if (!map.hasLayer(g)) continue;
+      g.eachLayer((m) => {
+        let d, at;
+        if (m.getLatLng) { at = m.getLatLng(); d = map.latLngToLayerPoint(at).distanceTo(p); }
+        else if (m.closestLayerPoint) { const c = m.closestLayerPoint(p); if (!c) return; d = c.distance; at = map.layerPointToLatLng(c); }
+        if (d != null && d < bestD) { bestD = d; best = { m, at }; }
+      });
+    }
+    return best;
+  }
+
+  function searchHerePopup(latlng) {
+    const el = document.createElement("div");
+    el.className = "here-pop";
+    const a = state.area;
+    let land = "";
+    if (a?.land) {
+      const l = landAt(latlng.lat, latlng.lng);
+      land = `<div>${landBadge(l)}</div>${l.poly ? `<div class="muted">${esc([l.poly.name, l.poly.label, l.poly.owner && "managed by " + l.poly.owner].filter(Boolean).join(" · "))}</div>` : ""}`;
+    }
+    const online = navigator.onLine;
+    el.innerHTML = `${land}<div class="muted">${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}</div>`
+      + (online ? `<button type="button" class="btn small primary">📍 Search here</button>` : `<div class="muted">Searching a new spot needs a connection.</div>`);
+    if (online) el.querySelector("button").addEventListener("click", () => { map.closePopup(); setCenter({ lat: latlng.lat, lng: latlng.lng }, ""); });
+    L.popup({ className: "here-popup", autoPan: false }).setLatLng(latlng).setContent(el).openOn(map);
+  }
+
   map.on("click", (e) => {
-    if (state.area?.saved && !navigator.onLine) return; // keep the offline area in view
+    if (Date.now() - layerClickAt < 300) return; // the tap landed on a dot, which opened its own details
+    const hit = nearestFinding(e.latlng);
+    if (hit) { hit.m.openPopup(hit.at); return; }
+    searchHerePopup(e.latlng);
+  });
+  map.on("contextmenu", (e) => {
+    if (!navigator.onLine) return searchHerePopup(e.latlng);
+    map.closePopup();
     setCenter({ lat: e.latlng.lat, lng: e.latlng.lng }, "");
   });
 
@@ -153,29 +273,26 @@
     drawCenter();
     updateCenterLabel();
     savePrefs();
+    scheduleScan();
   }
-  // A new centre makes the previous area's findings misleading (wrong place, wrong distances),
-  // so drop them from the list and the map. Saved areas stay in the Offline tab.
-  // Bumping scanSeq also abandons any scan still running for the old centre.
-  let scanSeq = 0;
+  // A new centre makes the previous area's findings misleading (wrong place, wrong
+  // distances), so drop them from the list and map straight away rather than leaving
+  // them up until the auto-scan starts. Saved areas stay in the Offline tab.
   function clearResults() {
-    scanSeq++;
-    const hadSomething = state.area || state.loading;
-    state.loading = false;
-    progress(null);
-    if (!hadSomething) return;
+    if (!state.area) return;
     state.area = null;
     state.focus = null;
     state.shown = {};
+    state.openCards = new Set();
     prefs.lastArea = null; // otherwise a reload would jump back to the old saved area
-    drawFindings();
-    render();
+    drawLand(); drawFindings();
   }
   function updateCenterLabel() {
     const lbl = $("#centerLabel");
-    if (!state.center) { lbl.textContent = "Tap the map, search, or use your location to choose a centre point"; }
+    if (!state.center) { lbl.textContent = "Search, use your location, or tap the map and choose Search here"; }
     else lbl.textContent = `Centre: ${state.placeName} · ${fmtRadius(state.radiusKm)} radius`;
     $("#scanBtn").disabled = !state.center || !navigator.onLine;
+    $("#scanBtn").textContent = state.area ? "Rescan" : "Scan area";
   }
   function fillRadius() {
     const sel = $("#radiusSelect");
@@ -189,7 +306,7 @@
     const v = +e.target.value;
     state.radiusKm = state.units === "mi" ? v * KM_PER_MI : v;
     drawCenter(); updateCenterLabel(); savePrefs();
-    if (state.center) map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] });
+    if (state.center) { map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] }); scheduleScan(); }
   });
 
   function setUnits(u) {
@@ -260,49 +377,127 @@
     p.hidden = false;
     $("#progressBar").style.width = `${Math.round(pct)}%`;
     $("#progressText").textContent = text || "";
-    const lt = $("#loadingText");
-    if (lt) lt.textContent = text || "";
   }
 
+  // Scans start automatically when a location is entered. The short delay means
+  // tapping around the map to fine-tune the spot triggers one scan, not one per tap.
+  let scanTimer = null, scanSeq = 0;
+  function scheduleScan() {
+    clearTimeout(scanTimer); scanTimer = null;
+    if (!state.center) {}
+    else if (!termsAccepted()) openTerms();
+    else if (!navigator.onLine) toast("You're offline, so this spot can't be scanned. Open a saved area from the Offline tab.");
+    else { progress(2, "Scanning…"); scanTimer = setTimeout(scan, 800); }
+    render(); // results panel: spinner while the scan is about to start (old results already cleared)
+  }
+
+  /*
+   * The scan runs in segments side by side, and the page updates as each one
+   * arrives instead of waiting for the slowest:
+   *   species list (iNaturalist) → sighting locations (iNaturalist)
+   *   museum & survey records (GBIF)
+   *   water (OpenStreetMap, server 1)   land access (OpenStreetMap server 2 + PAD-US)
+   * Species appear first (names, photos, counts), then their map positions and
+   * distances fill in, then water and land badges.
+   */
   async function scan() {
+    clearTimeout(scanTimer); scanTimer = null;
     if (!state.center) return;
+    if (!termsAccepted()) return openTerms();
+    const seq = ++scanSeq; // a newer scan makes this one stale; its results are then dropped
+    const current = () => seq === scanSeq;
+    // passed to the data sources: stops a superseded scan before its next request
+    const guard = () => { if (!current()) throw new Error("superseded"); };
     const c = { ...state.center }, r = state.radiusKm;
-    const seq = ++scanSeq;
-    const current = () => seq === scanSeq; // false once the user picks another location
-    // clear the previous results right away so old data isn't mistaken for the new area's
-    state.area = null; state.focus = null; state.shown = {};
-    state.loading = true;
-    drawFindings();
-    if (state.tab === "offline") selectTab("edible"); else render();
-    $("#scanBtn").disabled = true;
-    progress(5, "Starting…");
+    Sources.newScan(); // aborts any earlier scan's requests still in flight
     const errors = [];
-    let taxa = [], obs = [], water = [];
-    try {
-      // Water (OSM) and species (iNaturalist) are independent, so run them in parallel
-      const waterP = Sources.water(c, r).catch((e) => { errors.push("water: " + e.message); return []; });
-      try {
-        taxa = await Sources.inatSpecies(c, r, (s) => current() && progress(20, s));
-        if (current()) progress(45, `Found ${taxa.length} useful species. Locating sightings…`);
-        obs = await Sources.inatObservations(c, r, taxa.map((t) => t.id), (s) => current() && progress(65, s));
-      } catch (e) { errors.push("plants/fungi: " + e.message); }
-      if (current()) progress(90, "Finishing water sources…");
-      water = await waterP;
-    } finally {
-      if (current()) {
-        state.loading = false;
-        progress(null);
-        $("#scanBtn").disabled = !navigator.onLine;
-      }
-    }
-    if (!current()) return; // superseded by a new location; don't show stale results
+    const fail = (what) => (e) => { if (e.name !== "AbortError" && e.message !== "superseded") errors.push(`${what}: ${e.message}`); };
+
+    const SEGS = { species: "species", locations: "sighting locations", gbif: "GBIF records", water: "water", land: "land access" };
     const area = {
       id: "a" + Date.now().toString(36), name: state.placeName, createdAt: Date.now(),
-      center: c, radiusKm: r, inat: { taxa, obs }, water, saved: false,
+      center: c, radiusKm: r, inat: { taxa: [], obs: [] }, water: [], land: null, nearby: null, saved: false, verified: {},
+      loading: Object.fromEntries(Object.keys(SEGS).map((k) => [k, true])),
     };
-    loadArea(area);
+    loadArea(area); // show the empty area straight away; results fill in below
+    const tick = () => {
+      if (!current()) return;
+      const left = Object.keys(SEGS).filter((k) => area.loading?.[k]);
+      progress(10 + 85 * (1 - left.length / 5), left.length ? `Searching: ${left.map((k) => SEGS[k]).join(", ")}…` : "Finishing…");
+    };
+    const done = (k) => { area.loading[k] = false; tick(); };
+    tick();
+
+    // Batch screen updates: data arrives in many small pieces
+    let refreshT = null, landDirty = false;
+    const refresh = (land) => {
+      if (land) landDirty = true;
+      if (refreshT) return;
+      refreshT = setTimeout(() => {
+        refreshT = null;
+        if (!current()) return;
+        if (landDirty) { landDirty = false; state.landCache = new Map(); drawLand(); }
+        drawFindings(); render();
+      }, 150);
+    };
+
+    let inatTaxa = [], inatObs = [], gb = { taxa: [], obs: [] }, nb = { taxa: [], obs: [] };
+    const merge = () => {
+      if (!current()) return;
+      const m = Sources.mergeSpecies(inatTaxa, inatObs, gb);
+      area.inat = { taxa: m.taxa.concat(nb.taxa), obs: m.obs.concat(nb.obs) };
+      refresh();
+    };
+
+    const speciesP = (async () => {
+      try { inatTaxa = await Sources.inatSpecies(c, r, guard, (t) => { inatTaxa = t; merge(); }); }
+      catch (e) { fail("iNaturalist species")(e); }
+      done("species"); merge();
+      try {
+        if (inatTaxa.length && current()) inatObs = await Sources.inatObservations(c, r, inatTaxa.map((t) => t.id), guard, 2000, (o) => { inatObs = o; merge(); });
+      } catch (e) { fail("sighting locations")(e); }
+      done("locations"); merge();
+    })();
+    const gbifP = Sources.gbif(c, r, guard)
+      .then((g) => { gb = g; merge(); })
+      .catch(fail("GBIF"))
+      .finally(() => { done("gbif"); refresh(); });
+    // nothing mapped inside the area? show the nearest sources just outside it
+    const waterP = Sources.water(c, r, guard)
+      .then((ws) => (ws.length || !current() ? ws : Sources.nearbyWater(c, r, guard)))
+      .then((ws) => { if (current()) area.water = ws; })
+      .catch(fail("water"))
+      .finally(() => { done("water"); refresh(); });
+    const landP = Sources.land(c, r, guard)
+      .then((l) => { if (current()) area.land = l; })
+      .catch((e) => { fail("land access")(e); if (current()) area.land = { polys: [] }; })
+      .finally(() => { done("land"); refresh(true); });
+
+    try {
+      await Promise.all([speciesP, gbifP]);
+      // Few or no guide species recorded here: borrow from the nearest records at a similar elevation
+      const local = area.inat.taxa;
+      if (local.length < 5 && current()) {
+        progress(90, "Few records here. Checking nearby areas with a similar habitat…");
+        try {
+          const n = await Sources.nearbySpecies(c, r, new Set(local.map((t) => t.id)), guard);
+          if (n.taxa.length) { nb = n; area.nearby = { radiusKm: n.radiusKm, centerElev: n.centerElev }; merge(); }
+        } catch (e) { fail("nearby records")(e); }
+      }
+      await Promise.all([waterP, landP]);
+    } finally {
+      if (current()) progress(null);
+    }
+    if (!current()) return;
+    area.loading = null;
+    clearTimeout(refreshT); refreshT = null;
+    state.landCache = new Map(); drawLand(); drawFindings(); render();
+    const taxa = area.inat.taxa, water = area.water;
     if (errors.length) toast("Some data couldn't load (" + errors.join("; ") + ")", 7000);
-    else toast(`Found ${taxa.length} useful species and ${water.length} water features`);
+    else {
+      const here = taxa.filter((t) => !t.nb).length, near = taxa.length - here;
+      toast(`Found ${here} useful species here${near ? ` (+${near} from nearby areas)` : ""} and ${water.filter((w) => !w.outside).length} water features${water.some((w) => w.outside) ? " (nearest outside the area shown)" : ""}`, 5000);
+    }
   }
   $("#scanBtn").addEventListener("click", scan);
 
@@ -310,6 +505,9 @@
     state.area = area;
     state.focus = null;
     state.shown = {};
+    state.landCache = new Map();
+    state.openCards = new Set();
+    area.verified ||= {};
     state.center = area.center;
     state.radiusKm = area.radiusKm;
     state.placeName = area.name;
@@ -317,6 +515,7 @@
     map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] });
     if (state.tab === "offline") selectTab("edible");
     savePrefs();
+    drawLand();
     drawFindings();
     render();
   }
@@ -329,9 +528,10 @@
     for (const t of a.inat.taxa) {
       const entry = SPECIES_BY_SCI.get(t.sci);
       if (!entry) continue;
-      if (!groups.has(t.sci)) groups.set(t.sci, { entry, taxa: [], count: 0, nearest: null, nearestKm: Infinity });
+      if (!groups.has(t.sci)) groups.set(t.sci, { entry, taxa: [], count: 0, inat: 0, gbif: 0, basis: {}, nearest: null, nearestKm: Infinity, pubNearest: null, pubKm: Infinity, pubCount: 0 });
       const g = groups.get(t.sci);
-      g.taxa.push(t); g.count += t.count;
+      g.taxa.push(t); g.count += t.count + (t.gbif || 0); g.inat += t.count; g.gbif += t.gbif || 0;
+      for (const [k, n] of Object.entries(t.basis || {})) g.basis[k] = (g.basis[k] || 0) + n;
     }
     const byTaxon = new Map(a.inat.taxa.map((t) => [t.id, t.sci]));
     const ref = refPoint();
@@ -340,12 +540,21 @@
       if (!g || !ref) continue;
       const d = Geo.distKm(ref.pt, o);
       if (d < g.nearestKm) { g.nearestKm = d; g.nearest = o; }
+      if (a.land && landAt(o.lat, o.lng).cls === "public") {
+        g.pubCount++;
+        if (d < g.pubKm) { g.pubKm = d; g.pubNearest = o; }
+      }
     }
     for (const g of groups.values()) {
-      g.taxa.sort((x, y) => y.count - x.count);
+      g.taxa.sort((x, y) => (y.count + (y.gbif || 0)) - (x.count + (x.gbif || 0)));
       g.photo = g.taxa.find((t) => t.photo)?.photo || null;
+      // a group is "nearby only" when none of its species are recorded inside the area
+      g.nb = g.taxa.every((t) => t.nb) ? g.taxa.map((t) => t.nb).sort((x, y) => x.km - y.km)[0] : null;
+      g.land = g.nearest ? landAt(g.nearest.lat, g.nearest.lng) : null;
+      if (state.publicOnly) { g.nearest = g.pubNearest; g.nearestKm = g.pubKm; g.land = g.pubNearest ? { cls: "public", poly: landAt(g.pubNearest.lat, g.pubNearest.lng).poly } : null; }
     }
-    return [...groups.values()];
+    const all = [...groups.values()];
+    return state.publicOnly ? all.filter((g) => g.pubCount > 0) : all;
   }
 
   function waterItems() {
@@ -358,27 +567,66 @@
         if (w.lines) { const n = Geo.nearestOnLines(w.lines, ref.pt); if (n) { km = n.km; pt = n.pt; } }
         else { pt = { lat: w.pt[0], lng: w.pt[1] }; km = Geo.distKm(ref.pt, pt); }
       }
-      return { ...w, km, near: pt };
-    });
+      const at = pt || (w.pt ? { lat: w.pt[0], lng: w.pt[1] } : w.lines ? { lat: w.lines[0][0][0], lng: w.lines[0][0][1] } : null);
+      return { ...w, km, near: pt, at, land: at ? landAt(at.lat, at.lng) : { cls: "unmapped", poly: null } };
+    }).filter((w) => !state.publicOnly || w.land.cls === "public");
   }
 
   function sortItems(items, kind) {
     const s = state.sort;
     const best = kind === "water"
       ? (w) => w.score - 12 * Math.log2(1 + w.km)
-      : (g) => 10 * Math.log10(1 + g.count) - 2 * Math.min(g.nearestKm, 20) - RISK_PEN[g.entry.risk];
+      : (g) => 10 * Math.log10(1 + g.count) - 2 * Math.min(g.nearestKm, 20) - RISK_PEN[g.entry.risk] - (g.nb ? (g.nb.habitat === "similar" ? 20 : 30) : 0);
     const name = kind === "water" ? (w) => w.name || w.label : (g) => g.entry.name;
     const fns = {
       best: (a, b) => best(b) - best(a),
-      near: (a, b) => (kind === "water" ? a.km - b.km : a.nearestKm - b.nearestKm),
+      near: (a, b) => (kind === "water" ? a.km - b.km : (!!a.nb - !!b.nb) || a.nearestKm - b.nearestKm),
       count: kind === "water" ? (a, b) => b.score - a.score : (a, b) => b.count - a.count,
       name: (a, b) => name(a).localeCompare(name(b)),
     };
     return items.sort(fns[s] || fns.best);
   }
 
+  // ───────────── Live land check ─────────────
+  // A second, independent look at one spot: the full-detail OpenStreetMap areas
+  // that contain it, and (in the US) the PAD-US record there.
+  async function verifyAt(lat, lng) {
+    const a = state.area, key = ptKey(lat, lng);
+    if (!a || state.verifying.has(key)) return;
+    if (!navigator.onLine) return toast("Checking land needs a connection");
+    state.verifying.add(key); render();
+    try {
+      const v = await Sources.verifyLand(lat, lng);
+      a.verified[key] = v;
+      if (a.saved) await DB.put(a);
+      const failed = v.answers.filter((x) => x.error).length;
+      toast(failed === v.answers.length ? "Couldn't reach the land data services, try again in a minute"
+        : `Checked live: ${LAND[v.cls].label}${v.conflict ? " (sources disagree, so the stricter answer is used)" : v.agree ? " (sources agree)" : ""}`, 5000);
+    } catch (e) { toast("Couldn't check land: " + e.message); }
+    finally {
+      state.verifying.delete(key);
+      if (state.area === a) { drawFindings(); render(); }
+    }
+  }
+  function answerText(x) {
+    if (x.error) return `couldn't check (${esc(x.error)})`;
+    if (!x.cls) return "no public or protected land recorded here";
+    return `${esc(LAND[x.cls].label)}${x.name ? " · " + esc(x.name) : ""}${x.label && x.label !== LAND[x.cls].label ? ` (${esc(x.label)})` : ""}${x.owner ? ", managed by " + esc(x.owner) : ""}`;
+  }
+  function verifyHtml(pt) {
+    if (!pt || !state.area?.land) return { btn: "", out: "" };
+    const key = ptKey(pt.lat, pt.lng), v = state.area.verified?.[key], busy = state.verifying.has(key);
+    const btn = `<button class="btn small" type="button" data-verify="${pt.lat},${pt.lng}" ${busy || !navigator.onLine ? "disabled" : ""}
+      title="Check this exact spot live against full-detail land data">${busy ? "Checking land…" : v ? "🔎 Re-check land" : "🔎 Verify land"}</button>`;
+    const out = v ? `<div class="callout ${v.cls === "public" ? "info" : "warn"} verify-out"><b>Land check at the nearest record</b> (live, ${new Date(v.at).toLocaleDateString()}):
+      <b>${LAND[v.cls].label}</b>${v.conflict ? ". The sources disagree, so the more restrictive answer is used." : v.agree ? ". Both sources agree." : "."}
+      <ul>${v.answers.map((x) => `<li>${esc(x.src)}: ${answerText(x)}</li>`).join("")}</ul>
+      ${v.answers.length < 2 ? `<span class="muted">Outside the US only OpenStreetMap covers land access, so this re-checks its full-detail data rather than a second, independent source.</span>` : ""}</div>` : "";
+    return { btn, out };
+  }
+
   // ───────────── Rendering ─────────────
-  const TABS = ["edible", "fungi", "water", "medicinal", "offline"];
+  const TABS = ["edible", "fungi", "insects", "water", "medicinal", "offline"];
   function selectTab(tab) {
     state.tab = tab;
     $$(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
@@ -388,13 +636,27 @@
   $("#filterInput").addEventListener("input", (e) => { state.filter = e.target.value.toLowerCase(); render(); });
   $("#sortSelect").addEventListener("change", (e) => { state.sort = e.target.value; render(); });
   $("#safeOnly").addEventListener("change", (e) => { state.safeOnly = e.target.checked; render(); });
-  $$("#legend input").forEach((cb) => cb.addEventListener("change", () => { state.layers[cb.dataset.layer] = cb.checked; drawFindings(); }));
+  $("#publicOnly").addEventListener("change", (e) => { state.publicOnly = e.target.checked; drawFindings(); render(); });
+  // Key: open on larger screens, collapsed on phones so it doesn't cover the small map
+  const legend = $("#legend");
+  const setLegend = (open) => { legend.classList.toggle("collapsed", !open); $("#legendToggle").setAttribute("aria-expanded", String(open)); };
+  setLegend(localStorage.getItem("lin-key") ? localStorage.getItem("lin-key") === "open" : window.innerWidth >= 600);
+  $("#legendToggle").addEventListener("click", () => {
+    const open = legend.classList.contains("collapsed");
+    setLegend(open);
+    localStorage.setItem("lin-key", open ? "open" : "closed");
+  });
+  $$("#legend input").forEach((cb) => cb.addEventListener("change", () => {
+    state.layers[cb.dataset.layer] = cb.checked;
+    if (cb.dataset.layer === "land") drawLand(); else drawFindings();
+  }));
   $("#clearFocus").addEventListener("click", () => { state.focus = null; drawFindings(); map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] }); });
 
   function inTab(g, tab) {
     const e = g.entry;
     if (tab === "edible") return e.kind === "plant" && e.uses.includes("edible");
-    if (tab === "fungi") return e.kind === "fungus";
+    if (tab === "fungi") return e.kind === "fungus" && e.uses.includes("edible");
+    if (tab === "insects") return e.kind === "insect";
     if (tab === "medicinal") return e.uses.includes("medicinal");
     return false;
   }
@@ -403,44 +665,69 @@
     const a = state.area;
     const groups = speciesGroups();
     const water = waterItems();
-    for (const t of ["edible", "fungi", "medicinal"]) $(`[data-count="${t}"]`).textContent = a ? groups.filter((g) => inTab(g, t)).length : "";
-    $('[data-count="water"]').textContent = a ? water.length : "";
+    const L8 = a?.loading;
+    const speciesBusy = !!(L8 && (L8.species || L8.gbif));
+    for (const t of ["edible", "fungi", "insects", "medicinal"]) $(`[data-count="${t}"]`).textContent = a ? groups.filter((g) => inTab(g, t)).length + (speciesBusy ? "…" : "") : "";
+    $('[data-count="water"]').textContent = a ? (L8?.water ? "…" : water.length) : "";
 
     $("#areaBar").hidden = !a || state.tab === "offline";
     if (a) {
       $("#areaName").textContent = a.name;
       const ref = refPoint();
-      $("#areaMeta").textContent = `${fmtRadius(a.radiusKm)} radius · ${a.saved ? "saved for offline ✓" : "not saved"} · distances ${ref?.label || ""}`;
+      $("#areaMeta").textContent = `${fmtRadius(a.radiusKm)} radius · ${L8 ? "searching…" : a.saved ? "saved for offline ✓" : "not saved"} · distances ${ref?.label || ""}`;
+      const here = $("#landHere");
+      if (state.you && ref?.label === "from you" && a.land) {
+        const l = landAt(state.you.lat, state.you.lng);
+        here.hidden = false;
+        here.className = `land-here land-${l.cls}`;
+        const busy = state.verifying.has(ptKey(state.you.lat, state.you.lng));
+        here.innerHTML = `You're on: <b>${LAND[l.cls].label}</b>${l.poly ? " · " + esc([l.poly.name, l.poly.owner].filter(Boolean).join(", ") || l.poly.label) : ""}`
+          + (l.verified ? " · checked live ✓" : l.conflict ? " · sources disagree" : l.agree ? " · 2 sources agree" : "")
+          + ` <button type="button" class="linkish" id="verifyHere" ${busy || !navigator.onLine ? "disabled" : ""}>${busy ? "checking…" : "🔎 Verify"}</button>`;
+        $("#verifyHere").addEventListener("click", () => verifyAt(state.you.lat, state.you.lng));
+      } else here.hidden = true;
       $("#saveBtn").textContent = a.saved ? "↻ Refresh offline copy" : "⬇ Save for offline";
-      $("#saveBtn").disabled = !navigator.onLine;
+      $("#saveBtn").disabled = !navigator.onLine || !!L8; // save once everything has arrived
     }
     $("#toolbar").hidden = !a || state.tab === "offline";
     $("#safeOnly").closest("label").hidden = state.tab === "water";
 
     const el = $("#tabContent");
     if (state.tab === "offline") return renderOffline(el);
-    if (state.loading) {
-      el.innerHTML = `<div class="loading" role="status" aria-live="polite"><div class="spinner" aria-hidden="true"></div>
-        <p>Scanning ${esc(state.placeName)}…</p><p class="muted" id="loadingText">${esc($("#progressText").textContent)}</p></div>`;
+    if (!a && scanTimer) {
+      el.innerHTML = `<div class="empty" role="status"><div class="spinner" aria-hidden="true"></div><p>Scanning ${esc(state.placeName)}…</p></div>`;
       return;
     }
     if (!a) {
-      el.innerHTML = `<div class="empty"><div class="big">🧭</div><p>Choose a centre point (search, tap the map, or use <b>My location</b>), pick a radius, then press <b>Scan area</b>.</p>
+      el.innerHTML = `<div class="empty"><div class="big">🧭</div><p>Choose a centre point: search, use <b>My location</b>, or tap the map and choose <b>📍 Search here</b>. The area is scanned automatically.</p>
         <p class="muted">Going somewhere without signal? Scan the area first, then <b>Save for offline</b>.</p></div>`;
       return;
     }
     if (state.tab === "water") return renderWater(el, water, groups);
 
     let items = groups.filter((g) => inTab(g, state.tab));
+    const busyNote = L8 && Object.values(L8).some(Boolean) ? `<div class="callout loading">⏳ Still searching: ${[
+      L8.species && "species", L8.gbif && "museum & survey records (GBIF)", L8.locations && "sighting locations", L8.land && "land access", L8.water && "water"].filter(Boolean).join(", ")}. Results appear as they arrive.</div>` : "";
     if (state.safeOnly) items = items.filter((g) => g.entry.risk === "low");
     if (state.filter) items = items.filter((g) => (g.entry.name + " " + g.entry.sci + " " + g.taxa.map((t) => t.name + " " + t.common).join(" ")).toLowerCase().includes(state.filter));
     sortItems(items, "species");
+    if (!items.length && speciesBusy) {
+      el.innerHTML = busyNote + `<div class="empty" role="status"><div class="spinner" aria-hidden="true"></div><p>Searching for species…</p></div>`;
+      return;
+    }
     if (!items.length) {
-      el.innerHTML = `<div class="empty"><div class="big">🔎</div><p>No ${state.tab === "fungi" ? "fungi" : state.tab + " plants"} from the guide have been recorded within this radius.</p><p class="muted">Try a larger radius. Records depend on people having photographed them on iNaturalist; absence here doesn't mean absence in the field.</p></div>`;
+      const what = { fungi: "edible fungi", insects: "edible insects", edible: "edible plants", medicinal: "medicinal plants or fungi" }[state.tab];
+      el.innerHTML = `<div class="empty"><div class="big">🔎</div><p>None of the guide's ${what} have been recorded within this radius${a.nearby ? `, or at a similar elevation within ${fmtDist(a.nearby.radiusKm)}` : ""}.</p><p class="muted">Try a larger radius. Records come from iNaturalist and GBIF (museums, herbaria and surveys); absence here doesn't mean absence in the field.</p></div>`;
       return;
     }
     const n = state.shown[state.tab] || PAGE;
-    el.innerHTML = (state.tab === "fungi" ? `<div class="callout danger"><b>Fungi kill foragers every year.</b> Never eat a mushroom unless an experienced local forager has confirmed it in person. Use these listings to learn what grows here.</div>` : "")
+    // explain borrowed records once, above the list
+    const nbCount = items.filter((g) => g.nb).length;
+    const nbNote = nbCount ? `<div class="callout info">🧭 <b>${nbCount === items.length ? "No" : "Few"} guide species are on record within ${fmtRadius(a.radiusKm)}.</b>
+      Also showing ${nbCount} recorded up to ${fmtDist(a.nearby.radiusKm)} away${a.nearby.centerElev != null ? ` at a similar elevation to your area (${Math.round(a.nearby.centerElev)} m / ${Math.round(a.nearby.centerElev * 3.281)} ft)` : ""}, so the habitat probably overlaps.
+      They <b>may</b> grow here but haven't been recorded here. They're marked <span class="badge nearby">Nearby area</span> and listed after local records.</div>` : "";
+    el.innerHTML = busyNote + nbNote + (state.tab === "fungi" ? `<div class="callout danger"><b>These fungi are edible once correctly identified, but fungi kill foragers every year.</b> Several have deadly lookalikes, listed on each card. Eat a wild mushroom only when you are certain of every feature, ideally confirmed in person by an experienced local forager, and cook it thoroughly. Try a small amount first.</div>` : "")
+      + (state.tab === "insects" ? INSECT_RULES : "")
       + items.slice(0, n).map(speciesCard).join("")
       + (items.length > n ? `<button class="btn more" data-more>Show ${Math.min(PAGE, items.length - n)} more of ${items.length - n}</button>` : "");
     wireCards(el);
@@ -449,18 +736,34 @@
   function speciesCard(g) {
     const e = g.entry;
     const ref = refPoint();
-    const near = isFinite(g.nearestKm) ? `nearest ${fmtDist(g.nearestKm)} ${Geo.compass(Geo.bearing(ref.pt, g.nearest))} ${ref.label}` : "location not shared";
-    const img = g.photo ? `<img class="thumb" loading="lazy" src="${esc(g.photo.url)}" alt="">` : `<div class="thumb placeholder">${e.kind === "fungus" ? "🍄" : "🌿"}</div>`;
-    const badges = e.uses.map((u) => `<span class="badge ${u}">${u}</span>`).join("") + `<span class="badge risk-${e.risk}">${RISK_LABEL[e.risk]}</span>`;
-    const species = g.taxa.slice(0, 8).map((t) => `<li><i>${esc(t.name)}</i>${t.common ? " — " + esc(t.common) : ""} <span class="muted">(${t.count})</span></li>`).join("");
-    return `<article class="card" data-key="${esc(e.sci)}">
-      <button class="card-head" type="button" aria-expanded="false">
+    const near = isFinite(g.nearestKm) ? `nearest${state.publicOnly ? " on public land" : ""} ${fmtDist(g.nearestKm)} ${Geo.compass(Geo.bearing(ref.pt, g.nearest))} ${ref.label}`
+      : state.area.loading?.locations ? "locating…" : "location not shared";
+    // if the nearest sighting isn't on public land, also point to the nearest one that is
+    const habitat = g.nb ? ({ similar: `similar elevation${g.nb.dElev != null ? ` (${g.nb.dElev >= 0 ? "+" : "−"}${Math.abs(g.nb.dElev)} m)` : ""}`,
+      different: `elevation differs by ${Math.abs(g.nb.dElev)} m, so less likely here`, unknown: "habitat not checked" }[g.nb.habitat]) : "";
+    const pubNote = !g.nb && !state.publicOnly && g.land && g.land.cls !== "public" && g.pubNearest
+      ? ` · on public land: ${fmtDist(g.pubKm)} ${Geo.compass(Geo.bearing(ref.pt, g.pubNearest))}` : "";
+    const img = g.photo ? `<img class="thumb" loading="lazy" src="${esc(g.photo.url)}" alt="">` : `<div class="thumb placeholder">${{ fungus: "🍄", insect: "🦗" }[e.kind] || "🌿"}</div>`;
+    const badges = e.uses.map((u) => `<span class="badge ${u}">${u}</span>`).join("") + `<span class="badge risk-${e.risk}">${RISK_LABEL[e.risk]}</span>`
+      + (g.nb ? `<span class="badge nearby">Nearby area</span>` : g.land && state.area.land ? landBadge(g.land) : "");
+    const species = g.taxa.slice(0, 8).map((t) => `<li><i>${esc(t.name)}</i>${t.common ? " — " + esc(t.common) : ""} <span class="muted">(${t.nb ? `nearest ${fmtDist(t.nb.km)} from centre, outside your area` : t.count + (t.gbif || 0)})</span></li>`).join("");
+    // where the records come from
+    const basis = Object.entries(g.basis).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${n} ${k}${n === 1 ? "" : "s"}`).join(", ");
+    const srcLine = g.nb ? "" : [g.inat && `iNaturalist ${g.inat}`, g.gbif && `GBIF ${g.gbif}${basis ? ` (${basis})` : ""}`].filter(Boolean).join(" · ");
+    const inatTaxon = g.taxa.find((t) => typeof t.id === "number");
+    const gbTaxon = g.taxa.find((t) => t.gbifKey);
+    const moreLink = inatTaxon ? `https://www.inaturalist.org/taxa/${inatTaxon.id}` : gbTaxon ? `https://www.gbif.org/species/${gbTaxon.gbifKey}` : "";
+    const ver = !g.nb && g.nearest ? verifyHtml(g.nearest) : { btn: "", out: "" };
+    const open = state.openCards.has(e.sci);
+    return `<article class="card${open ? " open" : ""}" data-key="${esc(e.sci)}">
+      <button class="card-head" type="button" aria-expanded="${open}">
         ${img}
         <div class="card-title">
           <h3>${esc(e.name)}</h3>
           <div class="sci">${esc(e.sci)}${e.match === "genus" ? " spp." : ""}</div>
           <div class="badges">${badges}</div>
-          <div class="meta">${g.count} sighting${g.count === 1 ? "" : "s"} · ${near}</div>
+          <div class="meta">${g.nb ? `Not recorded in your area · nearest record ${fmtDist(g.nearestKm)} ${g.nearest ? Geo.compass(Geo.bearing(refPoint().pt, g.nearest)) : ""} ${refPoint().label} · ${habitat}`
+            : `${state.publicOnly ? `${g.pubCount} on public land` : `${g.count} sighting${g.count === 1 ? "" : "s"}`} · ${near}${pubNote}`}</div>
         </div>
         <span class="chev">▶</span>
       </button>
@@ -474,11 +777,14 @@
           ${e.medicinal ? `<dt>Medicine</dt><dd>${esc(e.medicinal)}</dd>` : ""}
           ${e.notes ? `<dt>Notes</dt><dd>${esc(e.notes)}</dd>` : ""}
         </dl>
-        <div class="muted" style="font-size:12px">Recorded here:</div>
+        <div class="muted" style="font-size:12px">${g.nb ? "Recorded nearby:" : "Recorded here:"}</div>
         <ul class="found-list">${species}</ul>
+        ${srcLine ? `<div class="muted src-line">Records: ${srcLine}</div>` : ""}
+        ${ver.out}
         <div class="card-actions">
           <button class="btn small" type="button" data-focus="species">📍 Show on map</button>
-          <a class="btn small" href="https://www.inaturalist.org/taxa/${g.taxa[0].id}" target="_blank" rel="noopener">More photos ↗</a>
+          ${ver.btn}
+          ${moreLink ? `<a class="btn small" href="${moreLink}" target="_blank" rel="noopener">More photos ↗</a>` : ""}
         </div>
       </div>
     </article>`;
@@ -496,9 +802,10 @@
       <div class="callout warn"><b>Treat all wild water.</b> Even clear springs can carry Giardia, bacteria or chemicals.
         Best: filter (cloth, then a 0.1–0.2 µm filter), then <b>boil 1 minute</b> (3 min above 2,000 m / 6,500 ft), or use chlorine dioxide tablets.
         Avoid water near mines, farms, roads, or with algae scum.</div>
-      ${best ? `<div class="callout info">🧭 <b>Best bet:</b> ${best.name ? `${esc(best.name)} (${esc(best.label.toLowerCase())})` : esc(best.label)},${fmtDist(best.km)} ${best.near ? Geo.compass(Geo.bearing(ref.pt, best.near)) : ""} ${ref.label}.</div>` : ""}
+      ${best ? `<div class="callout info">🧭 <b>Best bet:</b> ${best.name ? `${esc(best.name)} (${esc(best.label.toLowerCase())})` : esc(best.label)}, ${fmtDist(best.km)} ${best.near ? Geo.compass(Geo.bearing(ref.pt, best.near)) : ""} ${ref.label}${state.area.land ? `, on ${LAND[best.land.cls].label.toLowerCase()}` : ""}.</div>` : ""}
+      ${items.some((w) => w.outside) ? `<div class="callout info">🧭 <b>No water is mapped within ${fmtRadius(state.area.radiusKm)}.</b> Showing the nearest mapped sources just outside your area, marked <span class="badge nearby">Outside area</span>.</div>` : ""}
       ${indicators.length ? `<div class="callout info">🌾 <b>Water-loving plants recorded here:</b> ${indicators.map((g) => esc(g.entry.name)).join(", ")}. They usually grow at or near permanent water.</div>` : ""}
-      ${list.length ? list.slice(0, n).map((w) => waterCard(w, ref)).join("") : `<div class="empty"><p>No water sources are mapped in OpenStreetMap within this radius.</p></div>`}
+      ${state.area.loading?.water ? `<div class="empty" role="status"><div class="spinner" aria-hidden="true"></div><p>Finding water…</p></div>` : list.length ? list.slice(0, n).map((w) => waterCard(w, ref)).join("") : `<div class="empty"><p>${state.publicOnly ? "No mapped water sources on public land within this radius. Untick <b>Public land only</b> to see all." : "No water sources are mapped in OpenStreetMap within this radius."}</p></div>`}
       ${list.length > n ? `<button class="btn more" data-more>Show ${Math.min(PAGE, list.length - n)} more of ${list.length - n}</button>` : ""}
       <h3 class="section-title">Finding water when nothing is mapped</h3>
       <ul class="tips">
@@ -515,22 +822,26 @@
   }
 
   function waterCard(w, ref) {
-    return `<article class="card" data-water="${esc(w.id)}">
-      <button class="card-head" type="button" aria-expanded="false">
+    const open = state.openCards.has("w:" + w.id);
+    const ver = w.outside ? { btn: "", out: "" } : verifyHtml(w.near || w.at);
+    return `<article class="card${open ? " open" : ""}" data-water="${esc(w.id)}">
+      <button class="card-head" type="button" aria-expanded="${open}">
         <div class="water-icon">${w.icon}</div>
         <div class="card-title">
           <h3>${esc(w.name || w.label)}</h3>
-          <div class="badges"><span class="badge water">${esc(w.label)}</span></div>
+          <div class="badges"><span class="badge water">${esc(w.label)}</span>${w.outside ? `<span class="badge nearby">Outside area</span>` : state.area.land ? landBadge(w.land) : ""}</div>
           <div class="meta">${isFinite(w.km) ? `${fmtDist(w.km)} ${w.near ? Geo.compass(Geo.bearing(ref.pt, w.near)) : ""} ${ref.label}` : ""}</div>
           <div class="score"><span class="track"><span style="width:${w.score}%"></span></span>Drinkable-source likelihood ${w.score}/100</div>
         </div>
         <span class="chev">▶</span>
       </button>
       <div class="card-body">
-        <ul class="found-list">${w.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>
+        <ul class="found-list">${w.notes.map((n) => `<li>${esc(n)}</li>`).join("")}${state.area.land ? `<li>Land: ${esc(landTitle(w.land))}</li>` : ""}</ul>
         ${w.near ? `<div class="muted" style="font-size:12px">Nearest point: ${w.near.lat.toFixed(5)}, ${w.near.lng.toFixed(5)}</div>` : ""}
+        ${ver.out}
         <div class="card-actions">
           <button class="btn small" type="button" data-focus="water">📍 Show on map</button>
+          ${ver.btn}
           <a class="btn small" href="https://www.openstreetmap.org/${esc(w.id)}" target="_blank" rel="noopener">OSM record ↗</a>
         </div>
       </div>
@@ -541,7 +852,14 @@
     $$(".card-head", el).forEach((h) => h.addEventListener("click", () => {
       const card = h.closest(".card");
       card.classList.toggle("open");
-      h.setAttribute("aria-expanded", String(card.classList.contains("open")));
+      const open = card.classList.contains("open");
+      h.setAttribute("aria-expanded", String(open));
+      const key = card.dataset.key || "w:" + card.dataset.water;
+      if (open) state.openCards.add(key); else state.openCards.delete(key);
+    }));
+    $$("[data-verify]", el).forEach((b) => b.addEventListener("click", () => {
+      const [lat, lng] = b.dataset.verify.split(",").map(Number);
+      verifyAt(lat, lng);
     }));
     $$("[data-focus]", el).forEach((b) => b.addEventListener("click", () => {
       const card = b.closest(".card");
@@ -610,7 +928,6 @@
     if (state.area?.saved) {
       const old = state.area;
       await scan();
-      if (!state.area) return; // scan was abandoned because a new location was picked
       if (state.area !== old) { state.area.name = old.name; state.area.id = old.id; state.area.detail = old.detail; }
     }
     openSaveDialog();
@@ -668,9 +985,41 @@
   window.addEventListener("offline", netChanged);
 
   // ───────────── Safety notice ─────────────
+  // The terms must be accepted before the app can be used. Acceptance is stored
+  // with the terms' version, so changed terms are asked for again.
+  const TERMS_VERSION = "2026-12-08";
   const safety = $("#safetyDialog");
-  $("#safetyOk").addEventListener("click", () => { localStorage.setItem("lin-safety", "1"); safety.close(); });
-  $("#safetyAgain").addEventListener("click", () => safety.showModal());
+  const termsAccepted = () => { try { return JSON.parse(localStorage.getItem("lin-terms") || "{}").v === TERMS_VERSION; } catch { return false; } };
+  function openTerms() {
+    const done = termsAccepted();
+    $("#termsAcceptRow").hidden = done;
+    $("#termsDecline").hidden = done;
+    $("#termsIntro").textContent = done ? "The safety notes and terms you accepted." : "Please read the safety notes and the terms below. You need to accept them to use the app.";
+    const st = $("#termsStatus");
+    if (done) { st.hidden = false; st.textContent = `Accepted on ${new Date(JSON.parse(localStorage.getItem("lin-terms")).at).toLocaleString()} (terms version ${TERMS_VERSION}).`; }
+    else st.hidden = true;
+    $("#safetyOk").textContent = done ? "Close" : "Accept and continue";
+    $("#safetyOk").disabled = !done && !$("#termsAgree").checked;
+    if (!safety.open) safety.showModal();
+  }
+  $("#termsAgree").addEventListener("change", (e) => { $("#safetyOk").disabled = !e.target.checked; });
+  $("#safetyOk").addEventListener("click", () => {
+    if (!termsAccepted()) {
+      if (!$("#termsAgree").checked) return;
+      localStorage.setItem("lin-terms", JSON.stringify({ v: TERMS_VERSION, at: new Date().toISOString() }));
+      if (state.center && !state.area) scheduleScan();
+    }
+    safety.close();
+  });
+  $("#termsDecline").addEventListener("click", () => {
+    const st = $("#termsStatus");
+    st.hidden = false;
+    st.textContent = "You need to accept the terms to use Lost in Nature. If you don't agree, please close this page.";
+  });
+  // Escape or other ways of closing don't get past the terms before they're accepted
+  safety.addEventListener("cancel", (e) => { if (!termsAccepted()) e.preventDefault(); });
+  safety.addEventListener("close", () => { if (!termsAccepted()) setTimeout(openTerms, 0); });
+  $("#safetyAgain").addEventListener("click", openTerms);
 
   // ───────────── Boot ─────────────
   async function boot() {
@@ -679,7 +1028,7 @@
     if (state.center) drawCenter();
     updateCenterLabel();
     netChanged();
-    if (!localStorage.getItem("lin-safety")) safety.showModal();
+    if (!termsAccepted()) openTerms();
 
     // Re-open the last saved area (works with no connection)
     try {
@@ -693,11 +1042,19 @@
     navigator.permissions?.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") startWatch(); }).catch(() => {});
 
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
-      navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW failed", e));
+      // When an updated version takes over, reload once so the page and its code match.
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadController || reloaded) return; // first install: nothing old to replace
+        reloaded = true;
+        location.reload();
+      });
+      navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch((e) => console.warn("SW failed", e));
     }
   }
   boot();
 
   // exposed for debugging/tests
-  window.LIN = { state, render, loadArea, scan };
+  window.LIN = { state, render, loadArea, scan, map };
 })();
