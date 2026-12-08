@@ -24,6 +24,7 @@
     filter: "",
     sort: "best",
     safeOnly: false,
+    loading: false,    // a scan is in progress; the results panel shows a loader
     focus: null,       // { kind: "species"|"water", key }
     shown: {},          // tab -> how many cards are visible
     layers: { edible: true, fungi: true, medicinal: true, water: true },
@@ -146,11 +147,29 @@
 
   // ───────────── Location & radius ─────────────
   function setCenter(c, name) {
+    clearResults();
     state.center = { lat: +c.lat.toFixed(5), lng: +c.lng.toFixed(5) };
     state.placeName = name || `${state.center.lat.toFixed(4)}, ${state.center.lng.toFixed(4)}`;
     drawCenter();
     updateCenterLabel();
     savePrefs();
+  }
+  // A new centre makes the previous area's findings misleading (wrong place, wrong distances),
+  // so drop them from the list and the map. Saved areas stay in the Offline tab.
+  // Bumping scanSeq also abandons any scan still running for the old centre.
+  let scanSeq = 0;
+  function clearResults() {
+    scanSeq++;
+    const hadSomething = state.area || state.loading;
+    state.loading = false;
+    progress(null);
+    if (!hadSomething) return;
+    state.area = null;
+    state.focus = null;
+    state.shown = {};
+    prefs.lastArea = null; // otherwise a reload would jump back to the old saved area
+    drawFindings();
+    render();
   }
   function updateCenterLabel() {
     const lbl = $("#centerLabel");
@@ -241,11 +260,20 @@
     p.hidden = false;
     $("#progressBar").style.width = `${Math.round(pct)}%`;
     $("#progressText").textContent = text || "";
+    const lt = $("#loadingText");
+    if (lt) lt.textContent = text || "";
   }
 
   async function scan() {
     if (!state.center) return;
     const c = { ...state.center }, r = state.radiusKm;
+    const seq = ++scanSeq;
+    const current = () => seq === scanSeq; // false once the user picks another location
+    // clear the previous results right away so old data isn't mistaken for the new area's
+    state.area = null; state.focus = null; state.shown = {};
+    state.loading = true;
+    drawFindings();
+    if (state.tab === "offline") selectTab("edible"); else render();
     $("#scanBtn").disabled = true;
     progress(5, "Starting…");
     const errors = [];
@@ -254,16 +282,20 @@
       // Water (OSM) and species (iNaturalist) are independent, so run them in parallel
       const waterP = Sources.water(c, r).catch((e) => { errors.push("water: " + e.message); return []; });
       try {
-        taxa = await Sources.inatSpecies(c, r, (s) => progress(20, s));
-        progress(45, `Found ${taxa.length} useful species. Locating sightings…`);
-        obs = await Sources.inatObservations(c, r, taxa.map((t) => t.id), (s) => progress(65, s));
+        taxa = await Sources.inatSpecies(c, r, (s) => current() && progress(20, s));
+        if (current()) progress(45, `Found ${taxa.length} useful species. Locating sightings…`);
+        obs = await Sources.inatObservations(c, r, taxa.map((t) => t.id), (s) => current() && progress(65, s));
       } catch (e) { errors.push("plants/fungi: " + e.message); }
-      progress(90, "Finishing water sources…");
+      if (current()) progress(90, "Finishing water sources…");
       water = await waterP;
     } finally {
-      progress(null);
-      $("#scanBtn").disabled = !navigator.onLine;
+      if (current()) {
+        state.loading = false;
+        progress(null);
+        $("#scanBtn").disabled = !navigator.onLine;
+      }
     }
+    if (!current()) return; // superseded by a new location; don't show stale results
     const area = {
       id: "a" + Date.now().toString(36), name: state.placeName, createdAt: Date.now(),
       center: c, radiusKm: r, inat: { taxa, obs }, water, saved: false,
@@ -387,6 +419,11 @@
 
     const el = $("#tabContent");
     if (state.tab === "offline") return renderOffline(el);
+    if (state.loading) {
+      el.innerHTML = `<div class="loading" role="status" aria-live="polite"><div class="spinner" aria-hidden="true"></div>
+        <p>Scanning ${esc(state.placeName)}…</p><p class="muted" id="loadingText">${esc($("#progressText").textContent)}</p></div>`;
+      return;
+    }
     if (!a) {
       el.innerHTML = `<div class="empty"><div class="big">🧭</div><p>Choose a centre point (search, tap the map, or use <b>My location</b>), pick a radius, then press <b>Scan area</b>.</p>
         <p class="muted">Going somewhere without signal? Scan the area first, then <b>Save for offline</b>.</p></div>`;
@@ -573,6 +610,7 @@
     if (state.area?.saved) {
       const old = state.area;
       await scan();
+      if (!state.area) return; // scan was abandoned because a new location was picked
       if (state.area !== old) { state.area.name = old.name; state.area.id = old.id; state.area.detail = old.detail; }
     }
     openSaveDialog();

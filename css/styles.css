@@ -251,3 +251,11 @@ html, body { overflow-x: hidden; }
   .tabs button { padding: 12px 9px 10px; font-size: 13px; }
   .thumb { width: 72px; height: 72px; }
 }
+
+/* Results-panel loader shown while an area is being scanned */
+.loading { text-align: center; color: var(--ink); padding: 40px 10px; }
+.loading p { margin: 6px 0; }
+.loading .muted { font-size: 13px; min-height: 1.3em; }
+.spinner { width: 36px; height: 36px; margin: 0 auto 12px; border-radius: 50%; border: 3px solid var(--surface-2); border-top-color: var(--brand); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
