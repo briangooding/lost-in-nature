@@ -57,10 +57,10 @@
             <div class="legend-title">Finds</div>
             <div class="legend-items">
               <label><input type="checkbox" data-layer="edible" checked><i class="kicon edible" aria-hidden="true">🌿</i>Edible plants</label>
-              <label><input type="checkbox" data-layer="fungi" checked><i class="kicon fungi" aria-hidden="true">🍄</i>Fungi</label>
-              <label><input type="checkbox" data-layer="insects" checked><i class="kicon insects" aria-hidden="true">🦗</i>Insects</label>
-              <label><input type="checkbox" data-layer="water" checked><i class="kicon water" aria-hidden="true">💧</i>Water</label>
-              <label><input type="checkbox" data-layer="medicinal" checked><i class="kicon medicinal" aria-hidden="true">🌼</i>Medicinal</label>
+              <label><input type="checkbox" data-layer="fungi" checked><i class="kicon fungi" aria-hidden="true">🍄</i>Edible fungi</label>
+              <label><input type="checkbox" data-layer="insects" checked><i class="kicon insects" aria-hidden="true">🦗</i>Edible insects</label>
+              <label><input type="checkbox" data-layer="water" checked><i class="kicon water" aria-hidden="true">💧</i>Drinking water</label>
+              <label><input type="checkbox" data-layer="medicinal" checked><i class="kicon medicinal" aria-hidden="true">🌼</i>Medicinal plants &amp; fungi</label>
             </div>
           </div>
           <div class="legend-group">
@@ -79,9 +79,9 @@
 
     <section class="panel">
       <nav class="tabs" role="tablist">
-        <button role="tab" data-tab="edible" aria-selected="true">🌿 Edible <span class="count" data-count="edible"></span></button>
-        <button role="tab" data-tab="fungi">🍄 Fungi <span class="count" data-count="fungi"></span></button>
-        <button role="tab" data-tab="insects">🦗 Insects <span class="count" data-count="insects"></span></button>
+        <button role="tab" data-tab="edible" aria-selected="true">🌿 Edible plants <span class="count" data-count="edible"></span></button>
+        <button role="tab" data-tab="fungi">🍄 Edible fungi <span class="count" data-count="fungi"></span></button>
+        <button role="tab" data-tab="insects">🦗 Edible insects <span class="count" data-count="insects"></span></button>
         <button role="tab" data-tab="water">💧 Water <span class="count" data-count="water"></span></button>
         <button role="tab" data-tab="medicinal">🌼 Medicinal <span class="count" data-count="medicinal"></span></button>
         <button role="tab" data-tab="offline">⬇ Offline</button>
@@ -131,18 +131,40 @@
     </form>
   </dialog>
 
-  <dialog id="safetyDialog">
+  <dialog id="safetyDialog" aria-labelledby="termsTitle">
     <div class="dialog-body">
-      <h2>⚠ Read before you forage</h2>
+      <h2 id="termsTitle">Before you use Lost in Nature</h2>
+      <p class="muted" id="termsIntro">Please read the safety notes and the terms below. You need to accept them to use the app.</p>
+
+      <h3 class="terms-h">⚠ Safety</h3>
       <ul class="safety-list">
-        <li><strong>Never eat anything based on this app alone.</strong> Sightings are other people's observations: a plant was seen nearby, not guaranteed safe, present now, or identified correctly.</li>
+        <li><strong>Never eat anything based on this app alone.</strong> Sightings are other people's records: a plant was seen nearby, not guaranteed safe, present now, or identified correctly.</li>
         <li>Some plants and fungi have <strong>deadly lookalikes</strong>. Each entry lists them. Confirm every feature, and if in doubt, leave it out.</li>
         <li><strong>Treat all wild water.</strong> Boil it (1 minute at a rolling boil; 3 minutes above 2,000 m / 6,500 ft) or use a filter plus purification tablets. Even clear springs can carry parasites.</li>
+        <li><strong>Cook all insects</strong>, and avoid them if you have a shellfish allergy.</li>
         <li>Medicinal notes describe traditional uses, not medical advice. Check for interactions, pregnancy and allergies.</li>
-        <li><strong>Land access is a guide, not legal advice.</strong> Unmapped land should be treated as private: ask permission. Public land can still ban foraging (many national parks and nature reserves do), so check local rules. Take no more than 10% of a patch.</li>
+        <li><strong>Land access is a guide, not legal advice.</strong> Unmapped land should be treated as private: ask permission. Public land can still ban foraging (many national parks and nature reserves do), so check local rules.</li>
+        <li>In an emergency, contact local emergency services.</li>
       </ul>
+
+      <h3 class="terms-h">Terms of use, disclaimer &amp; limitation of liability</h3>
+      <div class="terms" tabindex="0" aria-label="Terms of use">
+        <p><b>1. Information only, no warranty.</b> Lost in Nature (the "app") is provided "as is" and "as available", without warranties of any kind, express or implied, including any warranty of accuracy, completeness, reliability, availability, merchantability, fitness for a particular purpose or non-infringement. Its information comes partly from third parties (including iNaturalist, GBIF, OpenStreetMap, PAD-US and Open-Meteo) and may be wrong, incomplete or out of date. Species identifications, edibility and risk ratings, water-likelihood scores, locations and land-access labels may all be wrong.</p>
+        <p><b>2. Not professional advice.</b> Nothing in the app is medical, nutritional, legal, or expert survival or identification advice, and it is no substitute for identification in person by a qualified expert.</p>
+        <p><b>3. Your risk.</b> Foraging, eating wild plants, fungi or insects, drinking untreated water, and entering land carry serious risks, including poisoning, allergic reaction, illness, injury, death, getting lost, and legal penalties for trespass or unlawful collection. You use the app and act on its information entirely at your own risk, and you voluntarily assume all of these risks.</p>
+        <p><b>4. Your responsibility.</b> You alone are responsible for positively identifying anything before eating or using it, for treating water, for obeying all laws and local rules, and for getting permission from landowners or land managers.</p>
+        <p><b>5. Limitation of liability.</b> To the fullest extent permitted by law, the creators, owners, operators, contributors and data providers of the app (together, "we" or "us") are not liable for any direct, indirect, incidental, special, consequential, exemplary or punitive damages, or for any personal injury, illness, death, property damage, fine, penalty or other loss, arising out of or related to your use of, reliance on, or inability to use the app or its information, whether based on contract, tort (including negligence), strict liability or any other theory, even if we were told such damage was possible.</p>
+        <p><b>6. Release and indemnity.</b> To the fullest extent permitted by law, you release us from all claims arising out of your use of the app, and you agree to indemnify and hold us harmless from any claim, loss or expense (including reasonable legal fees) arising out of your use of the app, your breach of these terms or of any law, or your entry onto any land.</p>
+        <p><b>7. Where the law limits this.</b> Some places do not allow certain warranties or liabilities to be excluded. There, our liability is limited to the smallest amount the law allows. If any part of these terms cannot be enforced, the rest still applies.</p>
+        <p><b>8. Changes.</b> We may update these terms. You will be asked to accept them again when they change.</p>
+      </div>
+
+      <label class="check terms-accept" id="termsAcceptRow"><input type="checkbox" id="termsAgree">
+        <span>I am 18 or older (or have a parent's or guardian's permission). I have read and agree to these terms, and I accept full responsibility for my own decisions and safety.</span></label>
+      <p class="muted terms-note" id="termsStatus" hidden></p>
       <div class="dialog-actions">
-        <button type="button" class="btn primary" id="safetyOk">I understand</button>
+        <button type="button" class="btn ghost" id="termsDecline">Decline</button>
+        <button type="button" class="btn primary" id="safetyOk" disabled>Accept and continue</button>
       </div>
     </div>
   </dialog>
@@ -154,7 +176,7 @@
     plus museum, herbarium &amp; survey records via <a href="https://www.gbif.org" target="_blank" rel="noopener">GBIF</a>.
     Water, land &amp; map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.
     US land access: <a href="https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview" target="_blank" rel="noopener">PAD-US</a> (USGS).
-    <button type="button" class="linkish" id="safetyAgain">Safety notes</button>
+    <button type="button" class="linkish" id="safetyAgain">Safety notes &amp; terms</button>
   </footer>
 
   <script src="vendor/leaflet/leaflet.js"></script>

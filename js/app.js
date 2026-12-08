@@ -153,7 +153,7 @@
   }
 
   function layerFor(entry) {
-    if (entry.kind === "fungus") return "fungi";
+    if (entry.kind === "fungus") return entry.uses.includes("edible") ? "fungi" : "medicinal"; // e.g. turkey tail, chaga: medicine, not food
     if (entry.kind === "insect") return "insects";
     return entry.uses.includes("edible") ? "edible" : "medicinal";
   }
@@ -372,6 +372,7 @@
   function scheduleScan() {
     clearTimeout(scanTimer);
     if (!state.center) return;
+    if (!termsAccepted()) return openTerms();
     if (!navigator.onLine) { toast("You're offline, so this spot can't be scanned. Open a saved area from the Offline tab."); return; }
     progress(2, "Scanning…");
     scanTimer = setTimeout(scan, 800);
@@ -389,6 +390,7 @@
   async function scan() {
     clearTimeout(scanTimer);
     if (!state.center) return;
+    if (!termsAccepted()) return openTerms();
     const seq = ++scanSeq; // a newer scan makes this one stale; its results are then dropped
     const current = () => seq === scanSeq;
     // passed to the data sources: stops a superseded scan before its next request
@@ -640,7 +642,7 @@
   function inTab(g, tab) {
     const e = g.entry;
     if (tab === "edible") return e.kind === "plant" && e.uses.includes("edible");
-    if (tab === "fungi") return e.kind === "fungus";
+    if (tab === "fungi") return e.kind === "fungus" && e.uses.includes("edible");
     if (tab === "insects") return e.kind === "insect";
     if (tab === "medicinal") return e.uses.includes("medicinal");
     return false;
@@ -697,7 +699,7 @@
       return;
     }
     if (!items.length) {
-      const what = { fungi: "fungi", insects: "edible insects", edible: "edible plants", medicinal: "medicinal plants or fungi" }[state.tab];
+      const what = { fungi: "edible fungi", insects: "edible insects", edible: "edible plants", medicinal: "medicinal plants or fungi" }[state.tab];
       el.innerHTML = `<div class="empty"><div class="big">🔎</div><p>None of the guide's ${what} have been recorded within this radius${a.nearby ? `, or at a similar elevation within ${fmtDist(a.nearby.radiusKm)}` : ""}.</p><p class="muted">Try a larger radius. Records come from iNaturalist and GBIF (museums, herbaria and surveys); absence here doesn't mean absence in the field.</p></div>`;
       return;
     }
@@ -707,7 +709,7 @@
     const nbNote = nbCount ? `<div class="callout info">🧭 <b>${nbCount === items.length ? "No" : "Few"} guide species are on record within ${fmtRadius(a.radiusKm)}.</b>
       Also showing ${nbCount} recorded up to ${fmtDist(a.nearby.radiusKm)} away${a.nearby.centerElev != null ? ` at a similar elevation to your area (${Math.round(a.nearby.centerElev)} m / ${Math.round(a.nearby.centerElev * 3.281)} ft)` : ""}, so the habitat probably overlaps.
       They <b>may</b> grow here but haven't been recorded here. They're marked <span class="badge nearby">Nearby area</span> and listed after local records.</div>` : "";
-    el.innerHTML = busyNote + nbNote + (state.tab === "fungi" ? `<div class="callout danger"><b>Fungi kill foragers every year.</b> Never eat a mushroom unless an experienced local forager has confirmed it in person. Use these listings to learn what grows here.</div>` : "")
+    el.innerHTML = busyNote + nbNote + (state.tab === "fungi" ? `<div class="callout danger"><b>These fungi are edible once correctly identified, but fungi kill foragers every year.</b> Several have deadly lookalikes, listed on each card. Eat a wild mushroom only when you are certain of every feature, ideally confirmed in person by an experienced local forager, and cook it thoroughly. Try a small amount first.</div>` : "")
       + (state.tab === "insects" ? INSECT_RULES : "")
       + items.slice(0, n).map(speciesCard).join("")
       + (items.length > n ? `<button class="btn more" data-more>Show ${Math.min(PAGE, items.length - n)} more of ${items.length - n}</button>` : "");
@@ -966,9 +968,41 @@
   window.addEventListener("offline", netChanged);
 
   // ───────────── Safety notice ─────────────
+  // The terms must be accepted before the app can be used. Acceptance is stored
+  // with the terms' version, so changed terms are asked for again.
+  const TERMS_VERSION = "2026-12-08";
   const safety = $("#safetyDialog");
-  $("#safetyOk").addEventListener("click", () => { localStorage.setItem("lin-safety", "1"); safety.close(); });
-  $("#safetyAgain").addEventListener("click", () => safety.showModal());
+  const termsAccepted = () => { try { return JSON.parse(localStorage.getItem("lin-terms") || "{}").v === TERMS_VERSION; } catch { return false; } };
+  function openTerms() {
+    const done = termsAccepted();
+    $("#termsAcceptRow").hidden = done;
+    $("#termsDecline").hidden = done;
+    $("#termsIntro").textContent = done ? "The safety notes and terms you accepted." : "Please read the safety notes and the terms below. You need to accept them to use the app.";
+    const st = $("#termsStatus");
+    if (done) { st.hidden = false; st.textContent = `Accepted on ${new Date(JSON.parse(localStorage.getItem("lin-terms")).at).toLocaleString()} (terms version ${TERMS_VERSION}).`; }
+    else st.hidden = true;
+    $("#safetyOk").textContent = done ? "Close" : "Accept and continue";
+    $("#safetyOk").disabled = !done && !$("#termsAgree").checked;
+    if (!safety.open) safety.showModal();
+  }
+  $("#termsAgree").addEventListener("change", (e) => { $("#safetyOk").disabled = !e.target.checked; });
+  $("#safetyOk").addEventListener("click", () => {
+    if (!termsAccepted()) {
+      if (!$("#termsAgree").checked) return;
+      localStorage.setItem("lin-terms", JSON.stringify({ v: TERMS_VERSION, at: new Date().toISOString() }));
+      if (state.center && !state.area) scheduleScan();
+    }
+    safety.close();
+  });
+  $("#termsDecline").addEventListener("click", () => {
+    const st = $("#termsStatus");
+    st.hidden = false;
+    st.textContent = "You need to accept the terms to use Lost in Nature. If you don't agree, please close this page.";
+  });
+  // Escape or other ways of closing don't get past the terms before they're accepted
+  safety.addEventListener("cancel", (e) => { if (!termsAccepted()) e.preventDefault(); });
+  safety.addEventListener("close", () => { if (!termsAccepted()) setTimeout(openTerms, 0); });
+  $("#safetyAgain").addEventListener("click", openTerms);
 
   // ───────────── Boot ─────────────
   async function boot() {
@@ -977,7 +1011,7 @@
     if (state.center) drawCenter();
     updateCenterLabel();
     netChanged();
-    if (!localStorage.getItem("lin-safety")) safety.showModal();
+    if (!termsAccepted()) openTerms();
 
     // Re-open the last saved area (works with no connection)
     try {
