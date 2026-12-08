@@ -26,33 +26,33 @@
   --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.06);
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color-scheme: light dark;
+  color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141a15;
-    --surface: #1c241d;
-    --surface-2: #253026;
-    --ink: #e8ece4;
-    --muted: #9fac9b;
-    --line: #334034;
-    --brand: #81c784;
-    --brand-text: #a5d6a7;
-    --brand-tint: rgba(129, 199, 132, .16);
-    --brand-tint-hover: rgba(129, 199, 132, .28);
-    --brand-border: rgba(129, 199, 132, .45);
-    --brand-ink: #c8e6c9;
-    --edible: #7cc373;
-    --fungi: #d98b5f;
-    --medicinal: #b892dc;
-    --water: #5fb0e8;
-    --insects: #e8c15a;
-    --danger: #ff8a80;
-    --danger-bg: #3a1d1b;
-    --warn: #f3c76b;
-    --warn-bg: #352a12;
-    --ok-bg: #1f3220;
-  }
+/* Light is the default. Dark colours are kept for an opt-in: <html data-theme="dark">. */
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #141a15;
+  --surface: #1c241d;
+  --surface-2: #253026;
+  --ink: #e8ece4;
+  --muted: #9fac9b;
+  --line: #334034;
+  --brand: #81c784;
+  --brand-text: #a5d6a7;
+  --brand-tint: rgba(129, 199, 132, .16);
+  --brand-tint-hover: rgba(129, 199, 132, .28);
+  --brand-border: rgba(129, 199, 132, .45);
+  --brand-ink: #c8e6c9;
+  --edible: #7cc373;
+  --fungi: #d98b5f;
+  --medicinal: #b892dc;
+  --water: #5fb0e8;
+  --insects: #e8c15a;
+  --danger: #ff8a80;
+  --danger-bg: #3a1d1b;
+  --warn: #f3c76b;
+  --warn-bg: #352a12;
+  --ok-bg: #1f3220;
 }
 
 * { box-sizing: border-box; }
@@ -286,7 +286,7 @@ html, body { overflow-x: hidden; }
 
 /* ── Land access ── */
 :root { --land-public: #2e7d32; --land-restricted: #b86e00; --land-private: #c62828; --land-unmapped: #6b6b6b; }
-@media (prefers-color-scheme: dark) { :root { --land-public: #7cc373; --land-restricted: #f3b04f; --land-private: #ff8a80; --land-unmapped: #b0b0b0; } }
+:root[data-theme=dark] { --land-public: #7cc373; --land-restricted: #f3b04f; --land-private: #ff8a80; --land-unmapped: #b0b0b0; }
 .badge.land-public { background: color-mix(in srgb, var(--land-public) 16%, transparent); color: var(--land-public); }
 .badge.land-restricted { background: color-mix(in srgb, var(--land-restricted) 16%, transparent); color: var(--land-restricted); }
 .badge.land-private { background: color-mix(in srgb, var(--land-private) 14%, transparent); color: var(--land-private); }
