@@ -1,6 +1,6 @@
 # Lost in Nature
 
-A web app for finding **edible plants, edible and medicinal fungi, edible insects, medicinal herbs, and likely sources of drinking water** around any location. You can save an area in advance and use it with no signal.
+Find edible plants, fungi, insects, medicinal herbs and drinking water near any location, even offline
 
 ## Live
 
