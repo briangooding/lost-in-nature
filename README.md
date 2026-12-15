@@ -2,9 +2,13 @@
 
 A web app for finding **edible plants, edible and medicinal fungi, edible insects, medicinal herbs, and likely sources of drinking water** around any location. You can save an area in advance and use it with no signal.
 
-It has no backend and no build step, and needs no API keys: just static files you can host anywhere.
+## Live
+
+https://briangooding.github.io/lost-in-nature/
 
 ## What it does
+
+It has no backend and no build step, and needs no API keys: just static files you can host anywhere.
 
 - **Choose an area:** search a place, enter `lat, lng`, use your GPS, or tap the map and press **📍 Search here** (long-press or right-click searches straight away; you can also drag the pin). A plain tap never moves the search on its own: it opens the nearest found item within finger reach, or shows what land that spot is on, so near-misses on small map dots don't start a new scan. Pick a radius (0.5–25 mi or 1–40 km). The **mi/km** switch in the top-right changes every distance in the app.
 - **Automatic scan:** as soon as you set a location (search result, coordinates, map tap, dragging the pin, My location) or change the radius, the app scans that circle. Rapid taps are combined into one scan, and **Rescan** repeats it. The scan runs in parallel segments and shows results as each one arrives: the species list comes first (usually within a second or two), then sighting locations and distances, museum records, water, and land badges. A "Still searching" note says what's still loading. It pulls real records:
@@ -17,7 +21,7 @@ It has no backend and no build step, and needs no API keys: just static files yo
 - **Map:** colour-coded sightings and water. **Show on map** zooms to one species or source.
 - **Save for offline:** stores the findings, photos and map tiles on your device. With no connection the app opens straight to your saved area, and GPS still works, so distances and directions are measured from where you're standing.
 
-## Using it offline (important)
+## How to use
 
 1. While online, scan the area you're heading to, then press **⬇ Save for offline** and choose the map detail level.
 2. Install the app: in your phone browser's menu, choose **Add to Home Screen** (iOS Safari) or **Install app** (Android Chrome).
@@ -25,7 +29,7 @@ It has no backend and no build step, and needs no API keys: just static files yo
 
 Re-save an area (**↻ Refresh offline copy**) before each trip to update it.
 
-## Running it
+## Run locally
 
 The service worker (which provides offline mode) only runs over `https://` or on `localhost`, not from a `file://` path.
 
@@ -35,11 +39,9 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
-### Hosting on GitHub Pages
+## How it's built
 
-In the repository, go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, pick the branch and `/ (root)`, then save. The app will be at `https://<user>.github.io/lost-in-nature/`.
-
-## How the data works, and its limits
+### How the data works, and its limits
 
 - **Sightings are not guarantees.** iNaturalist and GBIF records show where people have photographed something, not what is there today. No records doesn't mean it isn't there. Some observers blur their locations by a few km (shown in the popup).
 - **GBIF specimens can be old.** A herbarium sheet from 1960 shows a plant grew there then. The map popup shows each record's date, dataset and type.
@@ -47,14 +49,14 @@ In the repository, go to **Settings → Pages → Build and deployment**, choose
 - **Water depends on OpenStreetMap coverage**, which is excellent in some places and thin in others.
 - **Map tiles** come from the volunteer-run OpenStreetMap servers. Offline downloads are capped at 2,500 tiles per area and fetched 4 at a time, to stay within their [tile usage policy](https://operations.osmfoundation.org/policies/tiles/). For heavy use, change `TILE_URL` in `js/sources.js` to a tile provider you have an account with.
 
-## ⚠ Safety and terms
+### ⚠ Safety and terms
 
 The first time the app opens (and again whenever the terms change), it shows the safety notes and the terms of use, including a disclaimer of warranties, assumption of risk, limitation of liability, and release and indemnity. The app can't be used until the user ticks the agreement box and presses **Accept and continue**: Escape and **Decline** don't get past it, and no scan runs before acceptance. The acceptance time and terms version are stored on the device. Edit the text in `index.html` (`#safetyDialog`) and bump `TERMS_VERSION` in `js/app.js` to make everyone accept again. The wording is a starting point, not legal advice: have a lawyer review it for the places the app will be used.
 
 
 Land access is a guide, not legal advice: public land can still ban foraging (many national parks do). Never eat a wild plant or fungus based on this app alone; several have deadly lookalikes, which every card lists. Treat all wild water (boil it, or filter plus disinfect). Medicinal notes describe traditional uses, not medical advice.
 
-## Files
+### Files
 
 | Path | Purpose |
 | --- | --- |
@@ -68,3 +70,7 @@ Land access is a guide, not legal advice: public land can still ban foraging (ma
 | `vendor/leaflet/` | Leaflet 1.9.4 map library (bundled so the map works offline) |
 
 Data: observations and photos © iNaturalist contributors (licence shown with each photo); further occurrence records via GBIF.org from the publishing institutions; map and water data © OpenStreetMap contributors (ODbL).
+
+## Deploy
+
+GitHub Pages serves the `main` branch. In the repository, go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, pick `main` and `/ (root)`, then save. Pushing to `main` updates the live site.
