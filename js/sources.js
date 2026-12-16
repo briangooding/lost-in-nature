@@ -47,28 +47,86 @@ window.Sources = (() => {
   ];
   const NOMINATIM = "https://nominatim.openstreetmap.org/search";
   const PLANTAE = 47126, FUNGI = 47170, INSECTA = 47158;
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ALL_FIND = ["edible", "fungi", "insects", "medicinal", "water"];
+  const sleep = (ms, signal) => new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException("Aborted", "AbortError"));
+    const timer = setTimeout(done, ms);
+    function done() { signal?.removeEventListener("abort", abort); resolve(); }
+    function abort() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      reject(new DOMException("Aborted", "AbortError"));
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+  });
 
   // One scan at a time: starting a new scan aborts the previous scan's requests.
   let ctrl = null;
   function newScan() { ctrl?.abort(); ctrl = new AbortController(); return ctrl.signal; }
+  function cancelScan() { ctrl?.abort(); ctrl = null; }
   const sig = () => ctrl?.signal;
 
   // iNaturalist asks API users to stay around 1 request per second
-  let lastInat = 0;
-  async function inatThrottle() {
-    const wait = lastInat + 700 - Date.now();
-    lastInat = Date.now() + Math.max(0, wait);
-    if (wait > 0) await sleep(wait);
+  let lastInat = 0, inatQueue = Promise.resolve();
+  async function inatThrottle(signal) {
+    const turn = inatQueue.then(async () => {
+      const wait = lastInat + 700 - Date.now();
+      if (wait > 0) await sleep(wait, signal);
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+      lastInat = Date.now();
+    });
+    inatQueue = turn.catch(() => {});
+    await turn;
+  }
+
+  // Exact iNaturalist and GBIF reads are reusable briefly for immediate rescans.
+  const SEARCH_CACHE_TTL = 60_000, SEARCH_CACHE_LIMIT = 24, SEARCH_CACHE_MAX_CHARS = 4_000_000;
+  const searchCache = new Map();
+  let searchCacheChars = 0;
+  function dropCachedSearch(url) {
+    const entry = searchCache.get(url);
+    if (entry) {
+      searchCache.delete(url);
+      searchCacheChars -= entry.json.length;
+    }
+  }
+  function cachedSearch(url) {
+    const entry = searchCache.get(url);
+    if (!entry) return null;
+    if (entry.expires <= Date.now()) {
+      dropCachedSearch(url);
+      return null;
+    }
+    dropCachedSearch(url);
+    searchCache.set(url, entry);
+    searchCacheChars += entry.json.length;
+    return JSON.parse(entry.json);
+  }
+  function cacheSearch(url, data) {
+    if (!url.startsWith(INAT) && !url.startsWith("https://api.gbif.org/")) return;
+    const json = JSON.stringify(data);
+    if (json.length > SEARCH_CACHE_MAX_CHARS) return;
+    dropCachedSearch(url);
+    while (searchCache.size >= SEARCH_CACHE_LIMIT || searchCacheChars + json.length > SEARCH_CACHE_MAX_CHARS) {
+      dropCachedSearch(searchCache.keys().next().value);
+    }
+    searchCache.set(url, { json, expires: Date.now() + SEARCH_CACHE_TTL });
+    searchCacheChars += json.length;
   }
 
   async function getJson(url, tries = 3, signal = sig()) {
+    const cached = cachedSearch(url);
+    if (cached !== null) return cached;
     for (let i = 0; i < tries; i++) {
-      if (url.startsWith(INAT)) await inatThrottle();
+      if (url.startsWith(INAT)) await inatThrottle(signal);
       const res = await fetch(url, { headers: { Accept: "application/json" }, signal });
-      if (res.ok) return res.json();
+      if (res.ok) {
+        const data = await res.json();
+        cacheSearch(url, data);
+        return data;
+      }
       // iNaturalist rate-limits bursts; back off and retry
-      if (res.status === 429 || res.status >= 500) { await sleep(1500 * (i + 1)); continue; }
+      if (res.status === 429 || res.status >= 500) { await sleep(1500 * (i + 1), signal); continue; }
       throw new Error(`${new URL(url).host} answered ${res.status}`);
     }
     throw new Error(`${new URL(url).host} is busy — try again in a minute`);
@@ -104,36 +162,52 @@ window.Sources = (() => {
       } catch (e) {
         if (e.name === "AbortError") throw e;
         errors.push(`${host}: ${e.message}`);
-        await sleep(600);
+        await sleep(600, signal);
       }
     }
     throw new Error("map servers are busy, try Rescan in a minute (" + errors.join("; ") + ")");
   }
 
   /** Which curated species have been observed inside the circle? */
-  async function inatSpecies(c, radiusKm, onStep, onPartial) {
+  function matchesFind(entry, find = ALL_FIND) {
+    return (find.includes("edible") && entry.kind === "plant" && entry.uses.includes("edible"))
+      || (find.includes("fungi") && entry.kind === "fungus" && entry.uses.includes("edible"))
+      || (find.includes("insects") && entry.kind === "insect")
+      || (find.includes("medicinal") && entry.uses.includes("medicinal"));
+  }
+
+  async function inatSpecies(c, radiusKm, onStep, onPartial, find = ALL_FIND) {
     const out = [];
-    // Insects get their own query: they're recorded in such numbers that they'd
-    // crowd plants and fungi out of a combined, count-sorted result. The two run
-    // side by side, and each page is shown as soon as it arrives.
-    const groups = [{ ids: `${PLANTAE},${FUNGI}`, pages: 4, what: "plant & fungus" }, { ids: `${INSECTA}`, pages: 2, what: "insect" }];
+    const wantsPlants = find.includes("edible") || find.includes("medicinal");
+    const wantsFungi = find.includes("fungi") || find.includes("medicinal");
+    const groups = [];
+    if (wantsPlants || wantsFungi) {
+      const both = wantsPlants && wantsFungi;
+      groups.push({
+        ids: both ? `${PLANTAE},${FUNGI}` : wantsPlants ? `${PLANTAE}` : `${FUNGI}`,
+        pages: 4, what: both ? "plant & fungus" : wantsPlants ? "plant" : "fungus",
+      });
+    }
+    // Insects get their own query so their high observation counts don't crowd
+    // plants and fungi out when multiple groups are selected.
+    if (find.includes("insects")) groups.push({ ids: `${INSECTA}`, pages: 2, what: "insect" });
     await Promise.all(groups.map(async (g) => {
       for (let page = 1; page <= g.pages; page++) {
-        onStep?.(`Checking ${g.what} records (page ${page})…`);
+        onStep?.(`Checking ${g.what} records (page ${page}, up to ${g.pages})…`);
         const data = await getJson(`${INAT}/v1/observations/species_counts?` + qs({
           lat: c.lat, lng: c.lng, radius: radiusKm.toFixed(2),
           taxon_id: g.ids, quality_grade: "research",
           per_page: 500, page,
         }));
         out.push(...data.results);
-        onPartial?.(toTaxa(out));
+        onPartial?.(toTaxa(out, find));
         if (data.results.length < 500) break;
       }
     }));
-    return toTaxa(out);
+    return toTaxa(out, find);
   }
 
-  function toTaxa(out) {
+  function toTaxa(out, find = ALL_FIND) {
     const taxa = [];
     const seen = new Set();
     for (const r of out) {
@@ -141,7 +215,7 @@ window.Sources = (() => {
       if (!t || seen.has(t.id)) continue; // never count a species twice
       seen.add(t.id);
       const entry = window.SPECIES_INDEX.match(t?.name);
-      if (!entry) continue;
+      if (!entry || !matchesFind(entry, find)) continue;
       const p = t.default_photo;
       taxa.push({
         id: t.id, name: t.name, common: t.preferred_common_name || "", count: r.count, sci: entry.sci,
@@ -159,7 +233,7 @@ window.Sources = (() => {
     for (let i = 0; i < taxonIds.length; i += 120) chunks.push(taxonIds.slice(i, i + 120));
     for (let ci = 0; ci < chunks.length && obs.length < MAX; ci++) {
       for (let page = 1; page <= 5 && obs.length < MAX; page++) {
-        onStep?.(`Locating sightings… ${obs.length}`);
+        onStep?.(`Locating sightings (taxon batch ${ci + 1}/${chunks.length}, page ${page} of up to 5; ${obs.length}/${MAX} max locations)…`);
         const params = {
           lat: c.lat, lng: c.lng, radius: radiusKm.toFixed(2), taxon_id: chunks[ci].join(","),
           quality_grade: "research", per_page: 200, page, order_by: "observed_on",
@@ -506,12 +580,12 @@ window.Sources = (() => {
    * step and keep species recorded at a similar elevation: within a region,
    * elevation is the strongest single driver of climate and habitat.
    */
-  async function nearbySpecies(c, radiusKm, haveIds, onStep, want = 5) {
+  async function nearbySpecies(c, radiusKm, haveIds, onStep, want = 5, find = ALL_FIND) {
     let R = radiusKm, extra = [];
     for (const mult of [3, 10, 30]) {
       R = Math.min(radiusKm * mult, 160);
       onStep?.(`Few records here. Checking up to ${Math.round(R)} km away…`);
-      const t = await inatSpecies(c, R);
+      const t = await inatSpecies(c, R, undefined, undefined, find);
       extra = t.filter((x) => !haveIds.has(x.id));
       if (extra.length + haveIds.size >= want || R >= 160) break;
     }
@@ -568,12 +642,16 @@ window.Sources = (() => {
   const BASIS = { PRESERVED_SPECIMEN: "specimen", LIVING_SPECIMEN: "specimen", HUMAN_OBSERVATION: "observation",
     MACHINE_OBSERVATION: "observation", MATERIAL_SAMPLE: "sample", OCCURRENCE: "record" };
 
-  async function gbif(c, radiusKm, onStep) {
+  async function gbif(c, radiusKm, onStep, find = ALL_FIND) {
     const b = window.Geo.bbox(c, radiusKm);
     const records = [];
-    await Promise.all(GBIF_GROUPS.map(async (g) => {
+    const groups = GBIF_GROUPS.filter((g) =>
+      (g.what === "plant" && (find.includes("edible") || find.includes("medicinal")))
+      || (g.what === "fungus" && (find.includes("fungi") || find.includes("medicinal")))
+      || (g.what === "insect" && find.includes("insects")));
+    await Promise.all(groups.map(async (g) => {
       for (let page = 0; page < g.pages; page++) {
-        onStep?.(`Checking GBIF ${g.what} records…`);
+        onStep?.(`Checking GBIF ${g.what} records (page ${page + 1} of up to ${g.pages})…`);
         const d = await getJson(`${GBIF}?` + qs({
           taxonKey: g.key, decimalLatitude: `${b.s.toFixed(4)},${b.n.toFixed(4)}`, decimalLongitude: `${b.w.toFixed(4)},${b.e.toFixed(4)}`,
           hasCoordinate: true, hasGeospatialIssue: false, occurrenceStatus: "PRESENT", limit: 300, offset: page * 300,
@@ -710,5 +788,5 @@ window.Sources = (() => {
     return { urls, maxZoom: maxZ };
   }
 
-  return { newScan, gbif, mergeSpecies, combineLand, landAtBySource, verifyLand, nearbySpecies, nearbyWater, elevations, inatSpecies, inatObservations, water, land, landAt, classifyLand, classifyPadus, geocode, tileUrls, TILE_URL, WATER_TYPES };
+  return { newScan, cancelScan, gbif, mergeSpecies, combineLand, landAtBySource, verifyLand, nearbySpecies, nearbyWater, elevations, inatSpecies, inatObservations, water, land, landAt, classifyLand, classifyPadus, geocode, tileUrls, TILE_URL, WATER_TYPES };
 })();
