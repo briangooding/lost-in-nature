@@ -62,52 +62,157 @@ window.Sources = (() => {
     if (wait > 0) await sleep(wait);
   }
 
-  async function getJson(url, tries = 3, signal = sig()) {
-    for (let i = 0; i < tries; i++) {
-      if (url.startsWith(INAT)) await inatThrottle();
-      const res = await fetch(url, { headers: { Accept: "application/json" }, signal });
-      if (res.ok) return res.json();
-      // iNaturalist rate-limits bursts; back off and retry
-      if (res.status === 429 || res.status >= 500) { await sleep(1500 * (i + 1)); continue; }
-      throw new Error(`${new URL(url).host} answered ${res.status}`);
+  /**
+   * fetch() that gives up after `ms` (body included). A timeout is reported as an
+   * ordinary error with `timeout: true`, unlike a superseded scan (AbortError), so
+   * callers retry or move to another server instead of stopping.
+   */
+  async function fetchT(url, opts = {}, ms = 30000, signal = sig()) {
+    const c = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; c.abort(); }, ms);
+    const stop = () => c.abort();
+    if (signal) { if (signal.aborted) c.abort(); else signal.addEventListener("abort", stop, { once: true }); }
+    try {
+      const res = await fetch(url, { ...opts, signal: c.signal });
+      return { res, text: await res.text() };
+    } catch (e) {
+      if (timedOut && !signal?.aborted) throw Object.assign(new Error("timed out"), { timeout: true });
+      throw e;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", stop);
     }
-    throw new Error(`${new URL(url).host} is busy — try again in a minute`);
+  }
+
+  /**
+   * GET JSON with a per-try time limit. Busy answers (429, 5xx), dropped
+   * connections, garbled bodies and timeouts are retried with a growing pause;
+   * other HTTP errors fail straight away.
+   */
+  async function getJson(url, tries = 3, signal = sig(), ms = 30000) {
+    const host = new URL(url).host;
+    let last = "is busy", wait = 0;
+    for (let i = 0; i < tries; i++) {
+      if (i) await sleep(wait || 1200 * i + Math.random() * 500);
+      wait = 0;
+      if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+      if (url.startsWith(INAT)) await inatThrottle();
+      try {
+        const { res, text } = await fetchT(url, { headers: { Accept: "application/json" } }, ms, signal);
+        if (res.ok) return JSON.parse(text);
+        if (res.status === 429 || res.status >= 500) {
+          last = "is busy";
+          // rate-limited: wait as long as the server asks, or back off doubling from 2 s
+          if (res.status === 429) wait = Math.min(15000, (+res.headers.get("Retry-After") || 0) * 1000 || 2000 * 2 ** i) + Math.random() * 600;
+          continue;
+        }
+        throw Object.assign(new Error(`${host} answered ${res.status}`), { final: true });
+      } catch (e) {
+        if (e.name === "AbortError" || e.final) throw e;
+        last = e.timeout ? "timed out" : e instanceof SyntaxError ? "sent a broken answer" : "couldn't be reached";
+      }
+    }
+    throw new Error(`${host} ${last}, try again in a minute`);
   }
 
   const qs = (o) => new URLSearchParams(o).toString();
 
+  // Overpass mirrors fail in different ways: unreachable, a broken database, or
+  // turning queries away when busy. One that failed hard is tried last for a
+  // while (remembered across visits), so a dead mirror doesn't cost every scan a
+  // wasted round trip before the working one is asked.
+  // A dropped connection only sidelines a server briefly: browsers also report a
+  // busy answer that lacks CORS headers (overpass-api.de's 429 page) as a network
+  // error ("Load failed" in Safari), and that server is usually back within a minute.
+  const DOWN_KEY = "lin-overpass-down", DOWN_MS = 10 * 60 * 1000, NET_DOWN_MS = 90 * 1000;
+  let downAt = {}; // server url → time it may be tried first again
+  try { downAt = JSON.parse(localStorage.getItem(DOWN_KEY) || "{}") || {}; } catch { /* private mode */ }
+  const isDown = (u) => downAt[u] && Date.now() < downAt[u];
+  function markDown(u, ms) {
+    if (ms) downAt[u] = Date.now() + ms; else if (downAt[u]) delete downAt[u]; else return;
+    try { localStorage.setItem(DOWN_KEY, JSON.stringify(downAt)); } catch { /* storage full or blocked */ }
+  }
+
+  // Public Overpass servers allow few queries at once from one address and turn
+  // the rest away as "busy". So each server gets one of our queries at a time:
+  // with several healthy servers the queries spread out; with only one they
+  // queue for it instead of all being refused.
+  const active = new Map(); // server url → queries running
+  const SLOTS = { "overpass-api.de": 2 }; // its published per-address allowance
+  const idle = (u) => (active.get(u) || 0) < (SLOTS[new URL(u).host] || 1);
+  async function takeServer(prefs, signal, onWait) {
+    for (let waited = 0; ; waited++) {
+      if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+      const healthy = prefs.filter((u) => !isDown(u));
+      const pool = healthy.length ? healthy : prefs; // all down: try them anyway
+      const u = pool.find(idle);
+      if (u) { active.set(u, (active.get(u) || 0) + 1); return u; }
+      if (waited === 4) onWait?.();
+      await sleep(250);
+    }
+  }
+  const release = (u) => active.set(u, Math.max(0, (active.get(u) || 1) - 1));
+
   /**
    * Run an Overpass query. Servers sometimes answer with an XML/HTML error page
-   * (busy, rate-limited, timed out) instead of JSON, so read the body as text,
-   * turn error pages into a readable message, and move on to the next server.
+   * (busy, rate-limited, timed out) instead of JSON, so the body is read as text
+   * and turned into a readable message. A busy server is asked again after a
+   * pause (busy servers often accept the next try); a dead one is skipped. Each
+   * try has a time limit, and the whole query a time budget (counted from its
+   * first try, not from when it began waiting for a free server), so a hung
+   * server can't stall the scan. Two timeouts mean the query itself is too heavy
+   * right now, and more tries wouldn't help.
    */
-  async function overpass(q, start = 0, signal = sig()) {
+  async function overpass(q, { start = 0, signal = sig(), onStep, perTryMs = 60000, budgetMs = 150000, maxTries = 8 } = {}) {
+    const prefs = OVERPASS.slice(start).concat(OVERPASS.slice(0, start));
     const errors = [];
-    const order = OVERPASS.slice(start).concat(OVERPASS.slice(0, start));
-    for (const url of order) {
-      const host = new URL(url).host;
+    let timeouts = 0, t0 = 0, lastUrl = null;
+    // a dead server fails within a second, so it doesn't use up one of the tries
+    for (let i = 0, attempts = 0; i < maxTries && attempts < maxTries + OVERPASS.length; i++, attempts++) {
+      // after a failure, prefer a different server, but don't skip the only working one
+      const order = lastUrl && prefs.length > 1 ? prefs.filter((u) => u !== lastUrl).concat(lastUrl) : prefs;
+      const url = await takeServer(order, signal, () => onStep?.("Waiting for a free map server…", null, true)), host = new URL(url).host;
+      if (!t0) t0 = Date.now();
+      const left = budgetMs - (Date.now() - t0);
+      if (left < 8000) { release(url); break; }
+      onStep?.(i ? `Map server was busy, retrying (try ${i + 1})…` : "", null, true);
+      const tTry = Date.now();
+      let kind = null;
       try {
-        const res = await fetch(url, { method: "POST", body: "data=" + encodeURIComponent(q), signal,
-          headers: { "Content-Type": "application/x-www-form-urlencoded" } });
-        const text = await res.text();
+        const { res, text } = await fetchT(url, { method: "POST", body: "data=" + encodeURIComponent(q),
+          headers: { "Content-Type": "application/x-www-form-urlencoded" } }, Math.min(perTryMs, left), signal);
         let data = null;
         try { data = JSON.parse(text); } catch { /* not JSON: an error page */ }
+        const fail = (message, k) => Object.assign(new Error(message), { kind: k });
         if (data && res.ok) {
           // runtime errors (timeout, out of memory) arrive as JSON with a "remark"
-          if (data.remark && /error/i.test(data.remark) && !(data.elements || []).length) throw new Error(data.remark.replace(/^runtime error:\s*/i, ""));
+          const remark = data.remark || "";
+          if (/error/i.test(remark) && !(data.elements || []).length) {
+            throw fail(remark.replace(/^runtime error:\s*/i, ""), /timeout|timed out|memory/i.test(remark) ? "timeout" : "down");
+          }
+          markDown(url, 0);
           return data;
         }
         const msg = (text.match(/<strong[^>]*>\s*Error\s*<\/strong>\s*:?\s*([^<]+)/i)?.[1] || "").trim();
-        if (res.status === 429 || /rate_limited|too many/i.test(text)) throw new Error("busy (rate-limited)");
-        if (res.status === 504 || /timeout|timed out/i.test(msg)) throw new Error("timed out");
-        throw new Error(msg || `answered ${res.status}`);
+        const quick = Date.now() - tTry < 8000;
+        if (res.status === 429 || /rate_limited|too many|dispatcher/i.test(text)) throw fail("busy (rate-limited)", "busy");
+        if (/timeout|timed out|out of memory/i.test(msg)) throw fail("query timed out", "timeout");
+        if (res.status === 504 || res.status === 503) throw fail(quick ? "busy" : "timed out", quick ? "busy" : "timeout");
+        throw fail(msg || `answered ${res.status}`, "down");
       } catch (e) {
         if (e.name === "AbortError") throw e;
+        kind = e.kind || (e.timeout ? "timeout" : "down"); // a dropped connection counts as down
         errors.push(`${host}: ${e.message}`);
-        await sleep(600);
+        if (kind === "down") { markDown(url, e.kind ? DOWN_MS : NET_DOWN_MS); i--; }
+      } finally {
+        release(url);
       }
+      lastUrl = url;
+      if (kind === "timeout" && ++timeouts >= 2) break;
+      await sleep(kind === "busy" ? 1200 + 800 * Math.min(i, 4) + Math.random() * 800 : 200);
     }
-    throw new Error("map servers are busy, try Rescan in a minute (" + errors.join("; ") + ")");
+    throw new Error("map servers are busy, try Rescan in a minute (" + [...new Set(errors)].join("; ") + ")");
   }
 
   /** Which curated species have been observed inside the circle? */
@@ -117,7 +222,9 @@ window.Sources = (() => {
     // crowd plants and fungi out of a combined, count-sorted result. The two run
     // side by side, and each page is shown as soon as it arrives.
     const groups = [{ ids: `${PLANTAE},${FUNGI}`, pages: 4, what: "plant & fungus" }, { ids: `${INSECTA}`, pages: 2, what: "insect" }];
-    await Promise.all(groups.map(async (g) => {
+    const share = groups.map(() => 0); // fraction of each group's pages fetched
+    const report = (gi, f) => { share[gi] = f; onStep?.(null, share.reduce((a, b) => a + b, 0) / groups.length); };
+    await Promise.all(groups.map(async (g, gi) => {
       for (let page = 1; page <= g.pages; page++) {
         onStep?.(`Checking ${g.what} records (page ${page})…`);
         const data = await getJson(`${INAT}/v1/observations/species_counts?` + qs({
@@ -126,8 +233,10 @@ window.Sources = (() => {
           per_page: 500, page,
         }));
         out.push(...data.results);
+        const last = data.results.length < 500 || page === g.pages;
+        report(gi, last ? 1 : page / g.pages);
         onPartial?.(toTaxa(out));
-        if (data.results.length < 500) break;
+        if (last) break;
       }
     }));
     return toTaxa(out);
@@ -151,6 +260,8 @@ window.Sources = (() => {
     return taxa;
   }
 
+  let inatV2 = true; // set false once v2 fails, so later pages go straight to v1
+
   /** Exact sighting locations for the matched taxa (for the map and distances). */
   async function inatObservations(c, radiusKm, taxonIds, onStep, MAX = 2000, onPartial) {
     const obs = [];
@@ -159,21 +270,26 @@ window.Sources = (() => {
     for (let i = 0; i < taxonIds.length; i += 120) chunks.push(taxonIds.slice(i, i + 120));
     for (let ci = 0; ci < chunks.length && obs.length < MAX; ci++) {
       for (let page = 1; page <= 5 && obs.length < MAX; page++) {
-        onStep?.(`Locating sightings… ${obs.length}`);
+        onStep?.(`Locating sightings… ${obs.length}`, null);
         const params = {
           lat: c.lat, lng: c.lng, radius: radiusKm.toFixed(2), taxon_id: chunks[ci].join(","),
           quality_grade: "research", per_page: 200, page, order_by: "observed_on",
         };
-        let results;
+        let results, total = 0;
         try {
+          if (!inatV2) throw new Error("v2 off");
           // v2 lets us request only the fields we need (much smaller download)
           const d = await getJson(`${INAT}/v2/observations?` + qs({ ...params, fields: "id,geojson,observed_on,obscured,taxon.id" }));
-          results = d.results;
-          if (results.length && !results[0].geojson && !results[0].taxon) throw new Error("v2 fields unsupported");
-        } catch {
+          results = d.results; total = d.total_results || 0;
+          if (results.length && !results[0].geojson && !results[0].taxon) { inatV2 = false; throw new Error("v2 fields unsupported"); }
+        } catch (e) {
+          if (e.name === "AbortError") throw e;
           const d = await getJson(`${INAT}/v1/observations?` + qs(params));
-          results = d.results;
+          results = d.results; total = d.total_results || 0;
         }
+        // this chunk is done after min(total, 5 pages) records, or once MAX is reached
+        const chunkF = Math.min(1, (page * 200) / Math.max(1, Math.min(total, 1000)));
+        onStep?.(null, Math.max((ci + chunkF) / chunks.length, obs.length / MAX));
         for (const o of results) {
           if (!o.geojson || !o.taxon || seen.has(o.id)) continue;
           seen.add(o.id);
@@ -249,7 +365,7 @@ window.Sources = (() => {
     const r = Math.round(radiusKm * 1000);
     const a = `(around:${r},${c.lat},${c.lng})`;
     const b = window.Geo.bbox(c, radiusKm);
-    const q = `[out:json][timeout:90];
+    const q = `[out:json][timeout:55];
 (
   nwr${a}[amenity=drinking_water];
   nwr${a}[amenity=water_point];
@@ -267,7 +383,7 @@ window.Sources = (() => {
 .pts out tags center 1500;
 .lines out tags geom(${b.s.toFixed(5)},${b.w.toFixed(5)},${b.n.toFixed(5)},${b.e.toFixed(5)}) 2500;`;
 
-    const data = await overpass(q, 0);
+    const data = await overpass(q, { start: 0, onStep });
 
     const items = [];
     const groups = new Map(); // merge named rivers/streams/lakes split into many ways
@@ -360,22 +476,34 @@ window.Sources = (() => {
     return { id, name, cls: info.cls, label: info.label, owner, src, rings, bb: [s, w, n, e], area };
   }
 
-  async function landOsm(c, radiusKm) {
-    const a = `(around:${Math.round(radiusKm * 1000)},${c.lat},${c.lng})`;
-    const q = `[out:json][timeout:120][maxsize:400000000];
+  /**
+   * OpenStreetMap land areas, in two queries sent side by side:
+   *   "core"   parks, reserves, national parks, military land (the public-land basics)
+   *   "detail" ownership and private-access tags, farms, housing, industry
+   * Two smaller queries are accepted by busy servers more readily than one large
+   * one, and if the detail query fails the core answer still arrives (with a warning).
+   */
+  function osmLandQuery(a, part) {
+    if (part === "core") return `[out:json][timeout:55];
 (
   wr${a}[boundary~"^(protected_area|national_park)$"];
   wr${a}[leisure~"^(nature_reserve|park|common|recreation_ground)$"];
   wr${a}[landuse~"^(military|recreation_ground)$"];
+);
+out geom qt;`;
+    return `[out:json][timeout:55][maxsize:400000000];
+(
   wr${a}[ownership];
   wr${a}[access~"^(private|no)$"][!highway][!building][!barrier];
-)->.pub;
+)->.own;
 (
   wr${a}[landuse~"^(${Object.keys(PRIVATE_USE).join("|")})$"];
-) ->.priv;
-.pub out geom;
-.priv out geom 4000;`;
-    const data = await overpass(q, 1); // a different server from the water query, so both run at once
+)->.priv;
+.own out geom qt;
+.priv out geom qt 4000;`;
+  }
+
+  function osmPolys(data) {
     const polys = [];
     const seen = new Set();
     for (const el of data.elements || []) {
@@ -393,6 +521,13 @@ window.Sources = (() => {
       if (p) polys.push(p);
     }
     return polys;
+  }
+
+  async function landOsm(c, radiusKm, part, onStep) {
+    const a = `(around:${Math.round(radiusKm * 1000)},${c.lat},${c.lng})`;
+    // start on a different server from the water query (0), so the queries spread out
+    const data = await overpass(osmLandQuery(a, part), { start: part === "core" ? 1 : 2, onStep });
+    return osmPolys(data);
   }
 
   // US only: PAD-US (USGS Protected Areas Database) public-access layer. Much more
@@ -421,24 +556,31 @@ window.Sources = (() => {
     return { info, owner, name: p.unit_nm || p.loc_nm || "" };
   }
 
+  // Only the fields classifyPadus reads: much less to download than outFields=*
+  const PADUS_FIELDS = "Pub_Access,Mang_Type,Mang_Name,Unit_Nm";
+
   async function landPadus(c, radiusKm) {
     const b = window.Geo.bbox(c, radiusKm);
     const polys = [];
-    for (let page = 0; page < 3; page++) {
+    // coarser outlines for bigger areas: ~20 m detail at 1 km, ~100 m at 40 km
+    const offset = Math.max(0.0002, Math.min(0.001, radiusKm * 0.000025));
+    for (let page = 0; page < 2; page++) {
       const params = {
         where: "1=1", geometry: `${b.w},${b.s},${b.e},${b.n}`, geometryType: "esriGeometryEnvelope", inSR: 4326, outSR: 4326,
-        spatialRel: "esriSpatialRelIntersects", outFields: "*", returnGeometry: true, maxAllowableOffset: 0.0003,
-        resultRecordCount: 1000, resultOffset: page * 1000,
+        spatialRel: "esriSpatialRelIntersects", returnGeometry: true, maxAllowableOffset: offset.toFixed(5), geometryPrecision: 5,
+        resultRecordCount: 2000, resultOffset: page * 2000,
       };
       let feats, more = false;
       try {
-        const d = await getJson(`${PADUS}?` + qs({ ...params, f: "geojson" }), 2);
-        if (d.error) throw new Error(d.error.message);
+        const d = await getJson(`${PADUS}?` + qs({ ...params, outFields: PADUS_FIELDS, f: "geojson" }), 2);
+        if (d.error) throw new Error(d.error.message || d.error.details?.join(" ") || "PAD-US error");
         feats = (d.features || []).map((f) => ({ props: f.properties || {}, rings: geoRings(f.geometry) }));
         more = !!(d.exceededTransferLimit || d.properties?.exceededTransferLimit);
-      } catch {
-        const d = await getJson(`${PADUS}?` + qs({ ...params, f: "json" }), 2); // Esri JSON fallback
-        if (d.error) throw new Error(d.error.message);
+      } catch (e) {
+        if (e.name === "AbortError") throw e;
+        // Esri JSON with every field: works even if the service renames a field
+        const d = await getJson(`${PADUS}?` + qs({ ...params, outFields: "*", f: "json" }), 2);
+        if (d.error) throw new Error(d.error.message || "PAD-US error");
         feats = (d.features || []).map((f) => ({ props: f.attributes || {}, rings: (f.geometry?.rings || []).map((r) => r.map(([x, y]) => [y, x])) }));
         more = !!d.exceededTransferLimit;
       }
@@ -459,15 +601,28 @@ window.Sources = (() => {
     return [];
   }
 
+  /**
+   * Land access from every source at once. Progress is reported as each source
+   * finishes. If the OSM detail query fails but other sources answered, the
+   * result still comes back, with a warning, because its gaps matter: private
+   * inholdings inside parks may then be missing.
+   */
   async function land(c, radiusKm, onStep) {
-    onStep?.("Checking public & private land…");
-    const jobs = [landOsm(c, radiusKm)];
-    if (inUS(c)) jobs.push(landPadus(c, radiusKm));
-    const results = await Promise.allSettled(jobs);
-    const polys = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-    const failed = results.filter((r) => r.status === "rejected").map((r) => r.reason?.message || "failed");
-    if (!polys.length && failed.length) throw new Error(failed.join("; "));
-    return { polys, sources: [...new Set(polys.map((p) => p.src))], padus: inUS(c) };
+    onStep?.("Checking public & private land…", 0);
+    const us = inUS(c);
+    const jobs = [["core", landOsm(c, radiusKm, "core", onStep)], ["detail", landOsm(c, radiusKm, "detail", onStep)]];
+    if (us) jobs.push(["padus", landPadus(c, radiusKm)]);
+    let finished = 0;
+    const results = await Promise.allSettled(jobs.map(([, p]) => p.finally(() => onStep?.(null, ++finished / jobs.length))));
+    if (results.some((r) => r.reason?.name === "AbortError")) throw results.find((r) => r.reason?.name === "AbortError").reason;
+    // a park with an ownership tag comes back from both OSM queries: keep one copy
+    const ids = new Set();
+    const polys = results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])).filter((p) => !ids.has(p.id) && ids.add(p.id));
+    const failed = results.map((r, i) => (r.status === "rejected" ? [jobs[i][0], r.reason?.message || "failed"] : null)).filter(Boolean);
+    if (!polys.length && failed.length) throw new Error([...new Set(failed.map((f) => f[1]))].join("; "));
+    const WHAT = { core: "OpenStreetMap parks and reserves", detail: "OpenStreetMap private-land detail (inholdings may be missing)", padus: "PAD-US public land" };
+    const warnings = failed.map(([k, m]) => `${WHAT[k]} didn't load: ${m}`);
+    return { polys, sources: [...new Set(polys.map((p) => p.src))], padus: us, warnings };
   }
 
   /** Land class at a point: the smallest polygon containing it wins (most specific). */
@@ -508,16 +663,16 @@ window.Sources = (() => {
    */
   async function nearbySpecies(c, radiusKm, haveIds, onStep, want = 5) {
     let R = radiusKm, extra = [];
-    for (const mult of [3, 10, 30]) {
+    for (const [i, mult] of [3, 10, 30].entries()) {
       R = Math.min(radiusKm * mult, 160);
-      onStep?.(`Few records here. Checking up to ${Math.round(R)} km away…`);
+      onStep?.(`Few records here. Checking up to ${Math.round(R)} km away…`, i * 0.2);
       const t = await inatSpecies(c, R);
       extra = t.filter((x) => !haveIds.has(x.id));
       if (extra.length + haveIds.size >= want || R >= 160) break;
     }
     if (!extra.length) return { radiusKm: R, taxa: [], obs: [], centerElev: null };
-    onStep?.("Locating nearby records…");
-    const obs = await inatObservations(c, R, extra.map((t) => t.id), onStep, 600);
+    onStep?.("Locating nearby records…", 0.6);
+    const obs = await inatObservations(c, R, extra.map((t) => t.id), (m) => onStep?.(m), 600);
     // nearest record of each species to the centre
     const nearest = new Map();
     for (const o of obs) {
@@ -529,7 +684,7 @@ window.Sources = (() => {
     const located = extra.filter((t) => nearest.has(t.id));
     let centerElev = null, elevs = null;
     try {
-      onStep?.("Comparing elevations (habitat match)…");
+      onStep?.("Comparing elevations (habitat match)…", 0.9);
       const e = await elevations([c, ...located.map((t) => nearest.get(t.id).o)]);
       centerElev = e[0];
       elevs = e.slice(1);
@@ -571,15 +726,20 @@ window.Sources = (() => {
   async function gbif(c, radiusKm, onStep) {
     const b = window.Geo.bbox(c, radiusKm);
     const records = [];
+    const totalPages = GBIF_GROUPS.reduce((n, g) => n + g.pages, 0);
+    let pagesDone = 0;
     await Promise.all(GBIF_GROUPS.map(async (g) => {
       for (let page = 0; page < g.pages; page++) {
         onStep?.(`Checking GBIF ${g.what} records…`);
         const d = await getJson(`${GBIF}?` + qs({
           taxonKey: g.key, decimalLatitude: `${b.s.toFixed(4)},${b.n.toFixed(4)}`, decimalLongitude: `${b.w.toFixed(4)},${b.e.toFixed(4)}`,
           hasCoordinate: true, hasGeospatialIssue: false, occurrenceStatus: "PRESENT", limit: 300, offset: page * 300,
-        }), 2);
+        }), 4); // GBIF rate-limits bursts of parallel pages; give it room to recover
         records.push(...(d.results || []));
-        if (d.endOfRecords || (d.results || []).length < 300) break;
+        const last = d.endOfRecords || (d.results || []).length < 300;
+        pagesDone += last ? g.pages - page : 1; // an early last page finishes the group
+        onStep?.(null, pagesDone / totalPages);
+        if (last) break;
       }
     }));
     const taxa = new Map(), obs = [];
@@ -646,10 +806,10 @@ window.Sources = (() => {
    */
   async function verifyLand(lat, lng) {
     const ctrl2 = new AbortController();
-    setTimeout(() => ctrl2.abort(), 30000);
+    setTimeout(() => ctrl2.abort(), 45000);
     const jobs = [(async () => {
       const q = `[out:json][timeout:25];is_in(${lat},${lng})->.a;(way(pivot.a);rel(pivot.a););out tags bb;`;
-      const d = await overpass(q, 2, ctrl2.signal);
+      const d = await overpass(q, { start: 2, signal: ctrl2.signal, perTryMs: 25000, budgetMs: 42000, maxTries: 4 });
       let best = null, bestArea = Infinity;
       for (const el of d.elements || []) {
         const info = classifyLand(el.tags || {});

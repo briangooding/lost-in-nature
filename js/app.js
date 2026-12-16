@@ -392,6 +392,12 @@
     $("#progressText").textContent = text || "";
   }
 
+  // Relative share of the progress bar, and typical seconds, per scan segment:
+  // the OpenStreetMap land and water queries usually take longest.
+  const SEG_WEIGHT = { species: 1, locations: 2, gbif: 1.2, water: 2, land: 3.5, nearby: 2.5 };
+  const SEG_SECS = { species: 4, locations: 8, gbif: 5, water: 12, land: 20, nearby: 12 };
+  const SEG_LABEL = { nearby: "nearby areas with a similar habitat" };
+
   // Scans start automatically when a location is entered. The short delay means
   // tapping around the map to fine-tune the spot triggers one scan, not one per tap.
   let scanTimer = null, scanSeq = 0;
@@ -433,12 +439,54 @@
       loading: Object.fromEntries(Object.keys(SEGS).map((k) => [k, true])),
     };
     loadArea(area); // show the empty area straight away; results fill in below
+
+    /*
+     * Progress bar. Each segment gets a share of the bar sized to how long it
+     * usually takes (land and water queries are the slow ones), filled by the
+     * pages it has actually finished. Between pages, and for segments that are a
+     * single request, a slow time-based creep keeps the bar moving, but it can only
+     * cover part of the remaining gap, so the bar never runs far ahead of real
+     * work. The bar never moves backwards.
+     */
+    const segs = {};
+    const track = (k, started = true) => { segs[k] = { t0: started ? Date.now() : 0, f: 0, done: false, note: "" }; };
+    Object.keys(SEGS).forEach((k) => track(k, k !== "locations")); // sighting locations start once species are in
+    const t0 = Date.now();
+    let shown = 0;
     const tick = () => {
-      if (!current()) return;
-      const left = Object.keys(SEGS).filter((k) => area.loading?.[k]);
-      progress(10 + 85 * (1 - left.length / 5), left.length ? `Searching: ${left.map((k) => SEGS[k]).join(", ")}…` : "Finishing…");
+      if (!current()) return clearInterval(ticker);
+      let sum = 0, total = 0;
+      for (const [k, sg] of Object.entries(segs)) {
+        total += SEG_WEIGHT[k];
+        if (sg.done) { sum += SEG_WEIGHT[k]; continue; }
+        if (!sg.t0) continue;
+        const creep = 1 - Math.exp(-(Date.now() - sg.t0) / 1000 / SEG_SECS[k]);
+        sum += SEG_WEIGHT[k] * Math.min(0.95, sg.f + (1 - sg.f) * 0.7 * creep);
+      }
+      shown = Math.max(shown, 3 + 95 * (sum / total));
+      const left = Object.keys(segs).filter((k) => !segs[k].done);
+      const note = left.map((k) => segs[k].note).find(Boolean);
+      const secs = Math.round((Date.now() - t0) / 1000);
+      progress(shown, left.length
+        ? `Searching: ${left.map((k) => SEGS[k] || SEG_LABEL[k]).join(", ")}…${secs >= 5 ? ` ${secs} s` : ""}${note ? ` · ${note}` : ""}`
+        : "Finishing…");
     };
-    const done = (k) => { area.loading[k] = false; tick(); };
+    const ticker = setInterval(tick, 250);
+    // Sources report (message, fraction done, isNote). Notes, such as "map server busy,
+    // retrying", are shown next to the bar until that segment makes progress again.
+    const step = (k) => (msg, f, isNote) => {
+      guard();
+      const sg = segs[k];
+      if (!sg) return;
+      if (f != null) { sg.f = Math.max(sg.f, Math.min(1, f)); sg.note = ""; }
+      if (isNote) sg.note = (msg || "").replace(/…$/, "").toLowerCase(); // "" clears it
+    };
+    const done = (k) => {
+      if (area.loading && k in area.loading) area.loading[k] = false;
+      if (segs[k]) segs[k].done = true;
+      if (k === "species" && segs.locations) segs.locations.t0 = Date.now();
+      tick();
+    };
     tick();
 
     // Batch screen updates: data arrives in many small pieces
@@ -463,26 +511,30 @@
     };
 
     const speciesP = (async () => {
-      try { inatTaxa = await Sources.inatSpecies(c, r, guard, (t) => { inatTaxa = t; merge(); }); }
+      try { inatTaxa = await Sources.inatSpecies(c, r, step("species"), (t) => { inatTaxa = t; merge(); }); }
       catch (e) { fail("iNaturalist species")(e); }
       done("species"); merge();
       try {
-        if (inatTaxa.length && current()) inatObs = await Sources.inatObservations(c, r, inatTaxa.map((t) => t.id), guard, 2000, (o) => { inatObs = o; merge(); });
+        if (inatTaxa.length && current()) inatObs = await Sources.inatObservations(c, r, inatTaxa.map((t) => t.id), step("locations"), 2000, (o) => { inatObs = o; merge(); });
       } catch (e) { fail("sighting locations")(e); }
       done("locations"); merge();
     })();
-    const gbifP = Sources.gbif(c, r, guard)
+    const gbifP = Sources.gbif(c, r, step("gbif"))
       .then((g) => { gb = g; merge(); })
       .catch(fail("GBIF"))
       .finally(() => { done("gbif"); refresh(); });
     // nothing mapped inside the area? show the nearest sources just outside it
-    const waterP = Sources.water(c, r, guard)
-      .then((ws) => (ws.length || !current() ? ws : Sources.nearbyWater(c, r, guard)))
+    const waterP = Sources.water(c, r, step("water"))
+      .then((ws) => (ws.length || !current() ? ws : Sources.nearbyWater(c, r, step("water"))))
       .then((ws) => { if (current()) area.water = ws; })
       .catch(fail("water"))
       .finally(() => { done("water"); refresh(); });
-    const landP = Sources.land(c, r, guard)
-      .then((l) => { if (current()) area.land = l; })
+    const landP = Sources.land(c, r, step("land"))
+      .then((l) => {
+        if (!current()) return;
+        area.land = l;
+        for (const w of l.warnings || []) errors.push("land access: " + w);
+      })
       .catch((e) => { fail("land access")(e); if (current()) area.land = { polys: [] }; })
       .finally(() => { done("land"); refresh(true); });
 
@@ -491,14 +543,16 @@
       // Few or no guide species recorded here: borrow from the nearest records at a similar elevation
       const local = area.inat.taxa;
       if (local.length < 5 && current()) {
-        progress(90, "Few records here. Checking nearby areas with a similar habitat…");
+        track("nearby"); // adds its share to the bar, which pauses until the work catches up
         try {
-          const n = await Sources.nearbySpecies(c, r, new Set(local.map((t) => t.id)), guard);
+          const n = await Sources.nearbySpecies(c, r, new Set(local.map((t) => t.id)), step("nearby"));
           if (n.taxa.length) { nb = n; area.nearby = { radiusKm: n.radiusKm, centerElev: n.centerElev }; merge(); }
         } catch (e) { fail("nearby records")(e); }
+        done("nearby");
       }
       await Promise.all([waterP, landP]);
     } finally {
+      clearInterval(ticker);
       if (current()) progress(null);
     }
     if (!current()) return;
