@@ -56,8 +56,12 @@
     units: state.units, radiusKm: state.radiusKm, center: state.center, placeName: state.placeName,
     find: state.find, lastArea: state.area?.saved ? state.area.id : prefs.lastArea,
   }));
+  // What the open area was searched for (areas saved before the picker existed had everything).
+  // Display only: new scans use state.find.
+  const areaFind = () => (state.area ? (Array.isArray(state.area.find) ? state.area.find : FIND_KEYS) : state.find);
   function updateFindButton() {
-    const labels = FIND_OPTIONS.filter((x) => state.find.includes(x.key)).map((x) => x.label);
+    const activeFind = areaFind();
+    const labels = FIND_OPTIONS.filter((x) => activeFind.includes(x.key)).map((x) => x.label);
     const button = $("#findBtn");
     button.textContent = labels.length ? `Finds: ${labels.length}` : "Choose finds";
     button.title = labels.length ? `Selected: ${labels.join(", ")}. Click to change.` : "Choose what to find before scanning.";
@@ -337,7 +341,7 @@
     const lbl = $("#centerLabel");
     if (!state.center) { lbl.textContent = "Search, use your location, or tap the map and choose Search here"; }
     else lbl.textContent = `Centre: ${state.placeName} · ${fmtRadius(state.radiusKm)} radius`;
-    $("#scanBtn").disabled = !state.center || !navigator.onLine || !state.find.length;
+    $("#scanBtn").disabled = !state.center || !navigator.onLine || !areaFind().length;
     $("#scanBtn").textContent = state.area ? "Rescan" : "Scan area";
     updateFindButton();
   }
@@ -392,10 +396,11 @@
   function openFindDialog() {
     if (!termsAccepted()) { openTerms(); return; }
     $$("[data-find]", findDialog).forEach((input) => {
-      input.checked = state.find.includes(input.dataset.find);
+      input.checked = areaFind().includes(input.dataset.find);
       input.disabled = !!state.area && !navigator.onLine;
     });
-    $("#findCancel").hidden = !state.find.length;
+    const activeFind = areaFind();
+    $("#findCancel").hidden = !activeFind.length;
     $("#findSave").textContent = state.center ? "Search selected finds" : "Save selection";
     const unavailable = !!state.area && !navigator.onLine;
     $("#findStatus").hidden = !unavailable && !state.area;
@@ -411,7 +416,8 @@
   $("#findSave").addEventListener("click", () => {
     const next = FIND_OPTIONS.filter((x) => $(`[data-find="${x.key}"]`, findDialog).checked).map((x) => x.key);
     if (!next.length || (state.area && !navigator.onLine)) return;
-    const changed = next.join(",") !== state.find.join(",");
+    const activeFind = areaFind();
+    const changed = next.join(",") !== activeFind.join(",");
     state.find = next;
     if (state.area) {
       state.area.find = next;
@@ -424,13 +430,13 @@
     updateCenterLabel();
     findDialog.close();
     if (changed && state.center) {
-      if (state.area && navigator.onLine) scan(true);
+      if (state.area && navigator.onLine) scan(next, true);
       else if (!state.area) scheduleScan();
     } else if (changed) render();
   });
-  findDialog.addEventListener("cancel", (e) => { if (!state.find.length) e.preventDefault(); });
+  findDialog.addEventListener("cancel", (e) => { if (!areaFind().length) e.preventDefault(); });
   findDialog.addEventListener("close", () => {
-    if (!state.find.length && termsAccepted()) setTimeout(openFindDialog, 0);
+    if (!areaFind().length && termsAccepted()) setTimeout(openFindDialog, 0);
   });
   function fillRadius() {
     const sel = $("#radiusSelect");
@@ -549,7 +555,7 @@
     Sources.cancelScan();
     if (!state.center) progress(null);
     else if (!termsAccepted()) { progress(null); openTerms(); }
-    else if (!state.find.length) { progress(null); openFindDialog(); }
+    else if (!areaFind().length) { progress(null); openFindDialog(); }
     else if (!navigator.onLine) {
       progress(null);
       toast("You're offline, so this spot can't be scanned. Open a saved area from the Offline tab.");
@@ -566,17 +572,17 @@
    * Species appear first (names, photos, counts), then their map positions and
    * distances fill in, then water and land badges.
    */
-  async function scan(reuseArea = false) {
+  async function scan(findOverride, reuseArea = false) {
     clearTimeout(scanTimer); scanTimer = null;
     if (!state.center) return;
     if (!termsAccepted()) return openTerms();
-    if (!state.find.length) return openFindDialog();
+    if (!areaFind().length) return openFindDialog();
     const seq = ++scanSeq; // a newer scan makes this one stale; its results are then dropped
     const current = () => seq === scanSeq;
     // passed to the data sources: stops a superseded scan before its next request
     const guard = () => { if (!current()) throw new Error("superseded"); };
     const c = { ...state.center }, r = state.radiusKm;
-    const find = [...state.find];
+    const find = Array.isArray(findOverride) && findOverride.length ? [...findOverride] : [...areaFind()];
     const sameArea = reuseArea && state.area
       && state.area.center.lat === c.lat && state.area.center.lng === c.lng && state.area.radiusKm === r;
     const area = sameArea ? state.area : {
@@ -598,7 +604,7 @@
       species: hasSpecies, locations: hasSpecies, gbif: hasSpecies,
       water: wantsWater, land: !sameArea || !area.land, nearby: false,
     };
-    if (sameArea && !queryFind.length) {
+    if (sameArea && !queryFind.length && area.land) {
       scanSeq++;
       Sources.cancelScan();
       progress(null);
@@ -607,7 +613,7 @@
       return;
     }
     Sources.newScan(); // aborts any earlier scan's requests still in flight
-    const errors = [];
+    const errors = [], warnings = []; // errors: something failed outright; warnings: it worked with a gap
     const fail = (what) => (e) => { if (e.name !== "AbortError" && e.message !== "superseded") errors.push(`${what}: ${e.message}`); };
 
     const SEGS = {
@@ -714,7 +720,7 @@
       .then((l) => {
         if (!current()) return;
         area.land = l;
-        for (const w of l.warnings || []) errors.push("land access: " + w);
+        for (const w of l.warnings || []) warnings.push("Land: " + w);
       })
       .catch((e) => { fail("land access")(e); if (current()) area.land = { polys: [] }; })
       .finally(() => { done("land"); refresh(true); }) : Promise.resolve();
@@ -748,25 +754,22 @@
     clearTimeout(refreshT); refreshT = null;
     state.landCache = new Map(); drawLand(); drawFindings(); render();
     const taxa = area.inat.taxa, water = area.water;
-    if (errors.length) showError("Some data couldn't load (" + errors.join("; ") + ")");
+    if (errors.length) showError("Some data couldn't load (" + errors.concat(warnings).join("; ") + ")");
     else {
       const here = taxa.filter((t) => !t.nb).length, near = taxa.length - here;
       const summary = [];
       if (hasSpecies) summary.push(`Found ${here} useful species here${near ? ` (+${near} from nearby areas)` : ""}`);
       if (wantsWater) summary.push(`${summary.length ? "" : "Found "}${water.filter((w) => !w.outside).length} water features${water.some((w) => w.outside) ? " (nearest outside the area shown)" : ""}`);
-      toast(summary.join(" and "), 5000);
+      toast(summary.join(" and ") + (warnings.length ? ". Note: " + warnings.join("; ") : ""), warnings.length ? 9000 : 5000);
     }
   }
   $("#scanBtn").addEventListener("click", scan);
 
   function loadArea(area) {
     state.area = area;
-    state.find = Array.isArray(area.find)
-      ? FIND_OPTIONS.filter((x) => area.find.includes(x.key)).map((x) => x.key)
-      : [...FIND_KEYS];
     if (!area.findCache) {
       area.findCache = {};
-      cacheFindData(area, state.find, {
+      cacheFindData(area, Array.isArray(area.find) ? area.find : FIND_KEYS, {
         taxa: area.inat?.taxa || [], obs: area.inat?.obs || [],
         water: area.water || [], nearby: area.nearby || null,
       });
@@ -943,9 +946,9 @@
     const L8 = a?.loading;
     const speciesBusy = !!(L8 && (L8.species || L8.gbif));
     for (const t of ["edible", "fungi", "insects", "medicinal"]) {
-      $(`[data-count="${t}"]`).textContent = !a ? "" : !state.find.includes(t) ? "—" : groups.filter((g) => inTab(g, t)).length + (speciesBusy ? "…" : "");
+      $(`[data-count="${t}"]`).textContent = !a ? "" : !areaFind().includes(t) ? "—" : groups.filter((g) => inTab(g, t)).length + (speciesBusy ? "…" : "");
     }
-    $('[data-count="water"]').textContent = !a ? "" : !state.find.includes("water") ? "—" : L8?.water ? "…" : water.length;
+    $('[data-count="water"]').textContent = !a ? "" : !areaFind().includes("water") ? "—" : L8?.water ? "…" : water.length;
 
     $("#areaBar").hidden = !a || state.tab === "offline";
     if (a) {
@@ -980,8 +983,8 @@
         <p class="muted">Going somewhere without signal? Scan the area first, then <b>Save for offline</b>.</p></div>`;
       return;
     }
-    if (state.tab === "water") return state.find.includes("water") ? renderWater(el, water, groups) : renderNotSelected(el, "water");
-    if (!state.find.includes(state.tab)) return renderNotSelected(el, state.tab);
+    if (state.tab === "water") return areaFind().includes("water") ? renderWater(el, water, groups) : renderNotSelected(el, "water");
+    if (!areaFind().includes(state.tab)) return renderNotSelected(el, state.tab);
 
     let items = groups.filter((g) => inTab(g, state.tab));
     const busyNote = L8 && Object.values(L8).some(Boolean) ? `<div class="callout loading">⏳ Still searching: ${[
@@ -1206,7 +1209,7 @@
     // a saved area is refreshed by re-scanning it, then saving again with the same settings
     if (state.area?.saved) {
       const old = state.area;
-      await scan();
+      await scan(old.find); // same finds as the saved copy
       if (state.area !== old) { state.area.name = old.name; state.area.id = old.id; state.area.detail = old.detail; }
     }
     openSaveDialog();
@@ -1284,13 +1287,14 @@
   }
   $("#termsAgree").addEventListener("change", (e) => { $("#safetyOk").disabled = !e.target.checked; });
   $("#safetyOk").addEventListener("click", () => {
-    if (!termsAccepted()) {
+    const first = !termsAccepted();
+    if (first) {
       if (!$("#termsAgree").checked) return;
       localStorage.setItem("lin-terms", JSON.stringify({ v: TERMS_VERSION, at: new Date().toISOString() }));
     }
     safety.close();
     if (!state.find.length) openFindDialog();
-    else if (state.center && !state.area) scheduleScan();
+    else if (first && state.center && !state.area) scheduleScan();
   });
   $("#termsDecline").addEventListener("click", () => {
     const st = $("#termsStatus");
