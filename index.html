@@ -191,7 +191,8 @@
         <label class="check"><input type="checkbox" data-find="fungi"> Edible fungi</label>
         <label class="check"><input type="checkbox" data-find="insects"> Edible insects</label>
         <label class="check"><input type="checkbox" data-find="medicinal"> Medicinal plants &amp; fungi</label>
-        <label class="check"><input type="checkbox" data-find="water"> Water sources</label>
+        <label class="check"><input type="checkbox" data-find="water" aria-describedby="waterNote"> Water sources
+          <span class="find-note" id="waterNote">Slower: adds a busy map-server search, so scans often take over a minute.</span></label>
       </div>
       <p id="findStatus" class="muted" role="status" hidden></p>
       <div class="dialog-actions">

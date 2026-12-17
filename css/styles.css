@@ -262,7 +262,8 @@ dialog::backdrop { background: rgba(10,20,10,.5); }
 .dialog-body { padding: 20px; }
 .dialog-body h2 { margin-top: 0; }
 .find-options { display: grid; gap: 10px; margin: 16px 0; }
-.find-options .check { white-space: normal; }
+.find-options .check { white-space: normal; flex-wrap: wrap; }
+.find-note { flex-basis: 100%; margin: -2px 0 0 22px; font-size: 12px; color: var(--muted); }
 .error-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: min(45dvh, 360px); overflow: auto; margin: 0; padding: 12px;
   border-radius: 8px; background: var(--surface-2); font: 13px/1.45 ui-monospace, monospace; user-select: text; }
 #errorCopyStatus { min-height: 1.2em; font-size: 12px; margin: 8px 0 0; }
