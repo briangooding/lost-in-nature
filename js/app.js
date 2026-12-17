@@ -6,6 +6,7 @@
   const KM_PER_MI = 1.609344;
   const RADII = { mi: [0.5, 1, 2, 3, 5, 10, 15, 25], km: [1, 2, 3, 5, 10, 15, 25, 40] };
   const PAGE = 40;
+  const LARGE_RADIUS_WARNING = "Search areas over 10 km (about 6.2 mi) may take longer to scan.";
   const FIND_OPTIONS = [
     { key: "edible", label: "Edible plants" },
     { key: "fungi", label: "Edible fungi" },
@@ -453,6 +454,11 @@
     const v = +e.target.value;
     state.radiusKm = state.units === "mi" ? v * KM_PER_MI : v;
     drawCenter(); updateCenterLabel(); savePrefs();
+    if (state.radiusKm > 10) toast(LARGE_RADIUS_WARNING, 6000);
+    else if ($("#toast").textContent === LARGE_RADIUS_WARNING) {
+      clearTimeout(toast._t);
+      $("#toast").hidden = true;
+    }
     if (state.center) { map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] }); scheduleScan(); }
   });
 
