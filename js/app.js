@@ -346,6 +346,7 @@
     updateFindButton();
   }
   const findDialog = $("#findDialog");
+  let findSelectionConfirmed = false;
   function selectedFindData(area, find, fresh = null) {
     const datasets = find.map((key) => area.findCache?.[key]).filter(Boolean);
     if (fresh) datasets.push(fresh);
@@ -418,6 +419,7 @@
     if (!next.length || (state.area && !navigator.onLine)) return;
     const activeFind = areaFind();
     const changed = next.join(",") !== activeFind.join(",");
+    findSelectionConfirmed = true;
     state.find = next;
     if (state.area) {
       state.area.find = next;
@@ -432,7 +434,8 @@
     if (changed && state.center) {
       if (state.area && navigator.onLine) scan(next, true);
       else if (!state.area) scheduleScan();
-    } else if (changed) render();
+    } else if (state.center && !state.area) scheduleScan();
+    else if (changed) render();
   });
   findDialog.addEventListener("cancel", (e) => { if (!areaFind().length) e.preventDefault(); });
   findDialog.addEventListener("close", () => {
@@ -555,6 +558,7 @@
     Sources.cancelScan();
     if (!state.center) progress(null);
     else if (!termsAccepted()) { progress(null); openTerms(); }
+    else if (!state.area && !findSelectionConfirmed) { progress(null); openFindDialog(); }
     else if (!areaFind().length) { progress(null); openFindDialog(); }
     else if (!navigator.onLine) {
       progress(null);
@@ -576,6 +580,7 @@
     clearTimeout(scanTimer); scanTimer = null;
     if (!state.center) return;
     if (!termsAccepted()) return openTerms();
+    if (!state.area && !findSelectionConfirmed) return openFindDialog();
     if (!areaFind().length) return openFindDialog();
     const seq = ++scanSeq; // a newer scan makes this one stale; its results are then dropped
     const current = () => seq === scanSeq;
@@ -1270,7 +1275,7 @@
   // ───────────── Safety notice ─────────────
   // The terms must be accepted before the app can be used. Acceptance is stored
   // with the terms' version, so changed terms are asked for again.
-  const TERMS_VERSION = "2026-12-08";
+  const TERMS_VERSION = "2026-12-17";
   const safety = $("#safetyDialog");
   const termsAccepted = () => { try { return JSON.parse(localStorage.getItem("lin-terms") || "{}").v === TERMS_VERSION; } catch { return false; } };
   function openTerms() {
@@ -1293,8 +1298,8 @@
       localStorage.setItem("lin-terms", JSON.stringify({ v: TERMS_VERSION, at: new Date().toISOString() }));
     }
     safety.close();
-    if (!state.find.length) openFindDialog();
-    else if (first && state.center && !state.area) scheduleScan();
+    if (!state.area) openFindDialog();
+    else if (!areaFind().length) openFindDialog();
   });
   $("#termsDecline").addEventListener("click", () => {
     const st = $("#termsStatus");
@@ -1323,7 +1328,8 @@
     } catch (e) { console.warn(e); }
 
     if (!termsAccepted()) openTerms();
-    else if (!state.find.length) openFindDialog();
+    else if (!state.area) openFindDialog();
+    else if (!areaFind().length) openFindDialog();
 
     // Track position quietly if permission was already granted
     navigator.permissions?.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") startWatch(); }).catch(() => {});
