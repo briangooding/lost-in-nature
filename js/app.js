@@ -31,10 +31,10 @@
 
   const prefs = JSON.parse(localStorage.getItem("lin-prefs") || "{}");
   const savedFind = Array.isArray(prefs.find) ? FIND_OPTIONS.filter((x) => prefs.find.includes(x.key)).map((x) => x.key) : [];
-  const defaultUnits = prefs.units || (navigator.language === "en-US" ? "mi" : "km");
+  const defaultUnits = prefs.units || "km";
   const state = {
     units: defaultUnits,
-    radiusKm: prefs.radiusKm || (defaultUnits === "mi" ? 3 * 1.609344 : 5),
+    radiusKm: prefs.radiusKm || 5,
     center: prefs.center || null,
     placeName: prefs.placeName || "",
     find: savedFind,
