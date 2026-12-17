@@ -125,9 +125,20 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--brand
 .scan-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
 .radius { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
 .center-label { flex: 1; font-size: 13px; color: var(--muted); min-width: 160px; }
-.progress { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--muted); }
-.progress .bar { flex: 0 0 160px; height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.progress {
+  position: absolute; z-index: 600; top: 12px; left: 52px; right: 12px;
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--surface) 94%, transparent);
+  box-shadow: var(--shadow); backdrop-filter: blur(4px); pointer-events: none;
+  font-size: 13px; color: var(--muted);
+}
+.progress .bar { flex: 0 0 100px; height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
 .progress .bar span { display: block; height: 100%; width: 0; background: var(--brand); transition: width .2s; }
+.progress.indeterminate .bar span { width: 35%; animation: progress-indeterminate 1.2s ease-in-out infinite; }
+#progressText {
+  min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+@keyframes progress-indeterminate { from { transform: translateX(-110%); } to { transform: translateX(300%); } }
 
 /* ── Layout ── */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -250,6 +261,13 @@ dialog { border: 0; border-radius: 16px; padding: 0; max-width: min(520px, calc(
 dialog::backdrop { background: rgba(10,20,10,.5); }
 .dialog-body { padding: 20px; }
 .dialog-body h2 { margin-top: 0; }
+.find-options { display: grid; gap: 10px; margin: 16px 0; }
+.find-options .check { white-space: normal; }
+.error-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: min(45dvh, 360px); overflow: auto; margin: 0; padding: 12px;
+  border-radius: 8px; background: var(--surface-2); font: 13px/1.45 ui-monospace, monospace; user-select: text; }
+#errorCopyStatus { min-height: 1.2em; font-size: 12px; margin: 8px 0 0; }
+#errorDialog .dialog-actions { flex-wrap: wrap; }
+.error-report-note { font-size: 12px; margin: 8px 0 0; }
 .field { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; border: 0; padding: 0; }
 fieldset.field label { display: flex; gap: 8px; align-items: center; }
 fieldset.field legend { font-weight: 600; margin-bottom: 4px; }
@@ -281,6 +299,8 @@ html, body { overflow-x: hidden; }
   .search input { flex: 1 1 100%; }
   .search .btn { flex: 1; }
   .search-results { top: 104px; left: 12px; right: 12px; }
+  .progress { top: 10px; left: 50px; right: 8px; gap: 8px; padding: 7px 8px; font-size: 12px; }
+  .progress .bar { flex-basis: 72px; }
   .scan-row { gap: 8px; }
   .center-label { order: 3; flex-basis: 100%; }
   #scanBtn { flex: 1; }

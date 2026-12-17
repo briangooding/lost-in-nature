@@ -46,18 +46,19 @@
       <label class="radius">Radius
         <select id="radiusSelect" aria-label="Search radius"></select>
       </label>
+      <button type="button" class="btn" id="findBtn">Choose what to find</button>
       <span id="centerLabel" class="center-label">Search, use your location, or tap the map and choose Search here</span>
       <button type="button" id="scanBtn" class="btn primary" disabled>Scan area</button>
-    </div>
-    <div id="progress" class="progress" hidden>
-      <div class="bar"><span id="progressBar"></span></div>
-      <span id="progressText"></span>
     </div>
   </section>
 
   <main class="layout">
     <div class="map-wrap">
       <div id="map" aria-label="Map"></div>
+      <div id="progress" class="progress" role="status" aria-live="polite" aria-atomic="true" hidden>
+        <div class="bar" aria-hidden="true"><span id="progressBar"></span></div>
+        <span id="progressText"></span>
+      </div>
       <div class="legend" id="legend">
         <button type="button" class="legend-toggle" id="legendToggle" aria-expanded="true" aria-controls="legendBody">Key <span aria-hidden="true">▾</span></button>
         <div class="legend-body" id="legendBody">
@@ -177,6 +178,39 @@
       <div class="dialog-actions">
         <button type="button" class="btn ghost" id="termsDecline">Decline</button>
         <button type="button" class="btn primary" id="safetyOk" disabled>Accept and continue</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="findDialog" aria-labelledby="findTitle">
+    <div class="dialog-body">
+      <h2 id="findTitle">What would you like to find?</h2>
+      <p class="muted">Choose at least one. Only selected find groups are searched; land data is checked for access badges.</p>
+      <div class="find-options">
+        <label class="check"><input type="checkbox" data-find="edible"> Edible plants</label>
+        <label class="check"><input type="checkbox" data-find="fungi"> Edible fungi</label>
+        <label class="check"><input type="checkbox" data-find="insects"> Edible insects</label>
+        <label class="check"><input type="checkbox" data-find="medicinal"> Medicinal plants &amp; fungi</label>
+        <label class="check"><input type="checkbox" data-find="water"> Water sources</label>
+      </div>
+      <p id="findStatus" class="muted" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" id="findCancel">Cancel</button>
+        <button type="button" class="btn primary" id="findSave" disabled>Save selection</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="errorDialog" aria-labelledby="errorTitle">
+    <div class="dialog-body">
+      <h2 id="errorTitle">Something went wrong</h2>
+      <pre id="errorText" class="error-text" tabindex="0" aria-label="Error text"></pre>
+      <p id="errorCopyStatus" class="muted" role="status" aria-live="polite"></p>
+      <p class="muted error-report-note">Opens a GitHub issue draft; review before submitting, as issues may be public. Long errors are shortened in the draft; use Copy for the full text.</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn primary" id="copyError">Copy error text</button>
+        <a class="btn" id="sendError" target="_blank" rel="noopener noreferrer">Send to app developer</a>
+        <button type="button" class="btn ghost" id="closeError">Close</button>
       </div>
     </div>
   </dialog>
