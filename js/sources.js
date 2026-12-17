@@ -830,7 +830,7 @@ out geom qt;`;
       if (window.Geo.distKm(c, p) > radiusKm) continue;               // bbox corners lie outside the circle
       const name = r.species || r.scientificName?.split(" ").slice(0, 2).join(" ");
       const entry = window.SPECIES_INDEX.match(name);
-      if (!entry) continue;
+      if (!entry || !matchesFind(entry, find)) continue;
       const id = "g:" + (r.speciesKey || name);
       if (!taxa.has(id)) taxa.set(id, { id, name, common: r.vernacularName || "", count: 0, gbif: 0, sci: entry.sci, photo: null, basis: {}, gbifKey: r.speciesKey || null });
       const t = taxa.get(id);

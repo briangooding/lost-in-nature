@@ -342,6 +342,49 @@
     updateFindButton();
   }
   const findDialog = $("#findDialog");
+  function selectedFindData(area, find, fresh = null) {
+    const datasets = find.map((key) => area.findCache?.[key]).filter(Boolean);
+    if (fresh) datasets.push(fresh);
+    const taxaById = new Map(), obsById = new Map();
+    let water = [], nearby = null;
+    for (const data of datasets) {
+      for (const t of data.taxa || []) {
+        const old = taxaById.get(t.id);
+        if (!old) taxaById.set(t.id, { ...t });
+        else {
+          old.count = Math.max(old.count || 0, t.count || 0);
+          old.gbif = Math.max(old.gbif || 0, t.gbif || 0);
+          old.basis = { ...(old.basis || {}) };
+          for (const [kind, count] of Object.entries(t.basis || {})) old.basis[kind] = Math.max(old.basis[kind] || 0, count);
+          if (!old.photo) old.photo = t.photo;
+        }
+      }
+      for (const o of data.obs || []) if (!obsById.has(o.id)) obsById.set(o.id, o);
+      if (data.water) water = data.water;
+      if (data.nearby) nearby = data.nearby;
+    }
+    return { inat: { taxa: [...taxaById.values()], obs: [...obsById.values()] }, water, nearby };
+  }
+  function cacheFindData(area, find, data) {
+    for (const key of find) {
+      const taxa = (data.taxa || []).filter((t) => {
+        const entry = SPECIES_BY_SCI.get(t.sci);
+        if (!entry) return false;
+        if (key === "edible") return entry.kind === "plant" && entry.uses.includes("edible");
+        if (key === "fungi") return entry.kind === "fungus" && entry.uses.includes("edible");
+        if (key === "insects") return entry.kind === "insect";
+        if (key === "medicinal") return entry.uses.includes("medicinal");
+        return false;
+      });
+      const ids = new Set(taxa.map((t) => t.id));
+      area.findCache[key] = {
+        taxa,
+        obs: (data.obs || []).filter((o) => ids.has(o.t)),
+        ...(key === "water" ? { water: data.water || [] } : {}),
+        nearby: taxa.some((t) => t.nb) ? data.nearby : null,
+      };
+    }
+  }
   function updateFindSave() {
     const selected = $$("[data-find]", findDialog).some((input) => input.checked);
     $("#findSave").disabled = !selected || (!!state.area && !navigator.onLine);
@@ -353,10 +396,12 @@
       input.disabled = !!state.area && !navigator.onLine;
     });
     $("#findCancel").hidden = !state.find.length;
-    $("#findSave").textContent = state.center ? "Save and search" : "Save selection";
+    $("#findSave").textContent = state.center ? "Search selected finds" : "Save selection";
     const unavailable = !!state.area && !navigator.onLine;
-    $("#findStatus").hidden = !unavailable;
-    $("#findStatus").textContent = unavailable ? "Reconnect before changing finds for a saved area." : "";
+    $("#findStatus").hidden = !unavailable && !state.area;
+    $("#findStatus").textContent = unavailable
+      ? "Reconnect before changing finds for a saved area."
+      : state.area ? "Previously searched results stay available; newly selected finds are searched, and unselected results are hidden." : "";
     updateFindSave();
     if (!findDialog.open) findDialog.showModal();
   }
@@ -368,13 +413,19 @@
     if (!next.length || (state.area && !navigator.onLine)) return;
     const changed = next.join(",") !== state.find.join(",");
     state.find = next;
+    if (state.area) {
+      state.area.find = next;
+      if (changed && state.area.saved) {
+        state.area.saved = false;
+        prefs.lastArea = null;
+      }
+    }
     savePrefs();
     updateCenterLabel();
     findDialog.close();
     if (changed && state.center) {
-      clearResults();
-      savePrefs();
-      scheduleScan();
+      if (state.area && navigator.onLine) scan(true);
+      else if (!state.area) scheduleScan();
     } else if (changed) render();
   });
   findDialog.addEventListener("cancel", (e) => { if (!state.find.length) e.preventDefault(); });
@@ -515,7 +566,7 @@
    * Species appear first (names, photos, counts), then their map positions and
    * distances fill in, then water and land badges.
    */
-  async function scan() {
+  async function scan(reuseArea = false) {
     clearTimeout(scanTimer); scanTimer = null;
     if (!state.center) return;
     if (!termsAccepted()) return openTerms();
@@ -526,8 +577,35 @@
     const guard = () => { if (!current()) throw new Error("superseded"); };
     const c = { ...state.center }, r = state.radiusKm;
     const find = [...state.find];
-    const hasSpecies = find.some((x) => ["edible", "fungi", "insects", "medicinal"].includes(x));
-    const wantsWater = find.includes("water");
+    const sameArea = reuseArea && state.area
+      && state.area.center.lat === c.lat && state.area.center.lng === c.lng && state.area.radiusKm === r;
+    const area = sameArea ? state.area : {
+      id: "a" + Date.now().toString(36), name: state.placeName, createdAt: Date.now(),
+      center: c, radiusKm: r, inat: { taxa: [], obs: [] }, water: [], land: null, nearby: null, saved: false, verified: {},
+      findCache: {},
+    };
+    area.findCache ||= {};
+    const cachedFind = Object.keys(area.findCache);
+    const queryFind = find.filter((key) => !cachedFind.includes(key));
+    const hasSpecies = queryFind.some((x) => x !== "water");
+    const wantsWater = queryFind.includes("water");
+    area.find = find;
+    const cached = selectedFindData(area, find);
+    area.inat = cached.inat;
+    area.water = cached.water;
+    area.nearby = cached.nearby;
+    area.loading = {
+      species: hasSpecies, locations: hasSpecies, gbif: hasSpecies,
+      water: wantsWater, land: !sameArea || !area.land, nearby: false,
+    };
+    if (sameArea && !queryFind.length) {
+      scanSeq++;
+      Sources.cancelScan();
+      progress(null);
+      area.loading = null;
+      render();
+      return;
+    }
     Sources.newScan(); // aborts any earlier scan's requests still in flight
     const errors = [];
     const fail = (what) => (e) => { if (e.name !== "AbortError" && e.message !== "superseded") errors.push(`${what}: ${e.message}`); };
@@ -536,12 +614,8 @@
       species: "iNaturalist species", locations: "sighting locations", gbif: "GBIF records",
       water: "water sources", land: "land access", nearby: "nearby species",
     };
-    const area = {
-      id: "a" + Date.now().toString(36), name: state.placeName, createdAt: Date.now(),
-      center: c, radiusKm: r, find, inat: { taxa: [], obs: [] }, water: [], land: null, nearby: null, saved: false, verified: {},
-      loading: { species: hasSpecies, locations: hasSpecies, gbif: hasSpecies, water: wantsWater, land: true, nearby: false },
-    };
-    loadArea(area); // show the empty area straight away; results fill in below
+    if (!sameArea) loadArea(area); // show the empty area straight away; results fill in below
+    else render();
 
     /*
      * Progress bar. Each segment gets a share of the bar sized to how long it
@@ -610,37 +684,40 @@
     const merge = () => {
       if (!current()) return;
       const m = Sources.mergeSpecies(inatTaxa, inatObs, gb);
-      area.inat = { taxa: m.taxa.concat(nb.taxa), obs: m.obs.concat(nb.obs) };
+      const combined = selectedFindData(area, find, { taxa: m.taxa.concat(nb.taxa), obs: m.obs.concat(nb.obs) });
+      area.inat = combined.inat;
+      if (combined.nearby) area.nearby = combined.nearby;
       refresh();
     };
 
+    let speciesOk = true, gbifOk = true, waterOk = true;
     const speciesP = hasSpecies ? (async () => {
-      try { inatTaxa = await Sources.inatSpecies(c, r, step("species"), (t) => { inatTaxa = t; merge(); }, find); }
-      catch (e) { fail("iNaturalist species")(e); }
+      try { inatTaxa = await Sources.inatSpecies(c, r, step("species"), (t) => { inatTaxa = t; merge(); }, queryFind); }
+      catch (e) { speciesOk = false; fail("iNaturalist species")(e); }
       done("species"); merge();
       try {
         if (inatTaxa.length && current()) inatObs = await Sources.inatObservations(c, r, inatTaxa.map((t) => t.id), step("locations"), 2000, (o) => { inatObs = o; merge(); });
-      } catch (e) { fail("sighting locations")(e); }
+      } catch (e) { speciesOk = false; fail("sighting locations")(e); }
       done("locations"); merge();
     })() : Promise.resolve();
-    const gbifP = hasSpecies ? Sources.gbif(c, r, step("gbif"), find)
+    const gbifP = hasSpecies ? Sources.gbif(c, r, step("gbif"), queryFind)
       .then((g) => { gb = g; merge(); })
-      .catch(fail("GBIF"))
+      .catch((e) => { gbifOk = false; fail("GBIF")(e); })
       .finally(() => { done("gbif"); refresh(); }) : Promise.resolve();
     // nothing mapped inside the area? show the nearest sources just outside it
     const waterP = wantsWater ? Sources.water(c, r, step("water"))
       .then((ws) => (ws.length || !current() ? ws : Sources.nearbyWater(c, r, step("water"))))
       .then((ws) => { if (current()) area.water = ws; })
-      .catch(fail("water"))
+      .catch((e) => { waterOk = false; fail("water")(e); })
       .finally(() => { done("water"); refresh(); }) : Promise.resolve();
-    const landP = Sources.land(c, r, step("land"))
+    const landP = area.loading.land ? Sources.land(c, r, step("land"))
       .then((l) => {
         if (!current()) return;
         area.land = l;
         for (const w of l.warnings || []) errors.push("land access: " + w);
       })
       .catch((e) => { fail("land access")(e); if (current()) area.land = { polys: [] }; })
-      .finally(() => { done("land"); refresh(true); });
+      .finally(() => { done("land"); refresh(true); }) : Promise.resolve();
 
     try {
       await Promise.all([speciesP, gbifP]);
@@ -650,7 +727,7 @@
         area.loading.nearby = true;
         track("nearby"); // adds its share to the bar, which pauses until the work catches up
         try {
-          const n = await Sources.nearbySpecies(c, r, new Set(local.map((t) => t.id)), step("nearby"), 5, find);
+          const n = await Sources.nearbySpecies(c, r, new Set(local.map((t) => t.id)), step("nearby"), 5, queryFind);
           if (n.taxa.length) { nb = n; area.nearby = { radiusKm: n.radiusKm, centerElev: n.centerElev }; merge(); }
         } catch (e) { fail("nearby records")(e); }
         finally { done("nearby"); }
@@ -661,6 +738,12 @@
       if (current()) progress(null);
     }
     if (!current()) return;
+    if (hasSpecies && speciesOk && gbifOk) cacheFindData(area, queryFind, { ...area.inat, water: area.water, nearby: area.nearby });
+    if (wantsWater && waterOk) cacheFindData(area, ["water"], { ...area.inat, water: area.water, nearby: area.nearby });
+    const composed = selectedFindData(area, find);
+    area.inat = composed.inat;
+    area.water = composed.water;
+    area.nearby = composed.nearby;
     area.loading = null;
     clearTimeout(refreshT); refreshT = null;
     state.landCache = new Map(); drawLand(); drawFindings(); render();
@@ -681,6 +764,13 @@
     state.find = Array.isArray(area.find)
       ? FIND_OPTIONS.filter((x) => area.find.includes(x.key)).map((x) => x.key)
       : [...FIND_KEYS];
+    if (!area.findCache) {
+      area.findCache = {};
+      cacheFindData(area, state.find, {
+        taxa: area.inat?.taxa || [], obs: area.inat?.obs || [],
+        water: area.water || [], nearby: area.nearby || null,
+      });
+    }
     state.focus = null;
     state.shown = {};
     state.landCache = new Map();
