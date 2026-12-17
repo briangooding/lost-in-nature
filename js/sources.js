@@ -233,7 +233,7 @@ window.Sources = (() => {
       const url = await takeServer(order, signal, () => onStep?.("Waiting for a free map server…", null, true)), host = new URL(url).host;
       if (!t0) t0 = Date.now();
       const left = budgetMs - (Date.now() - t0);
-      if (left < 8000) { release(url); break; }
+      if (left < 8000) { release(url); errors.push("no free map server in time"); break; }
       onStep?.(i ? `Map server was busy, retrying (try ${i + 1})…` : "", null, true);
       const tTry = Date.now();
       let kind = null;
@@ -256,7 +256,7 @@ window.Sources = (() => {
         const quick = Date.now() - tTry < 8000;
         if (res.status === 429 || /rate_limited|too many|dispatcher/i.test(text)) throw fail("busy (rate-limited)", "busy");
         if (/timeout|timed out|out of memory/i.test(msg)) throw fail("query timed out", "timeout");
-        if (res.status === 504 || res.status === 503) throw fail(quick ? "busy" : "timed out", quick ? "busy" : "timeout");
+        if (res.status >= 500) throw fail(quick ? "busy" : "timed out", quick ? "busy" : "timeout");
         throw fail(msg || `answered ${res.status}`, "down");
       } catch (e) {
         if (e.name === "AbortError") throw e;
@@ -830,7 +830,7 @@ out geom qt;`;
       if (window.Geo.distKm(c, p) > radiusKm) continue;               // bbox corners lie outside the circle
       const name = r.species || r.scientificName?.split(" ").slice(0, 2).join(" ");
       const entry = window.SPECIES_INDEX.match(name);
-      if (!entry) continue;
+      if (!entry || !matchesFind(entry, find)) continue;
       const id = "g:" + (r.speciesKey || name);
       if (!taxa.has(id)) taxa.set(id, { id, name, common: r.vernacularName || "", count: 0, gbif: 0, sci: entry.sci, photo: null, basis: {}, gbifKey: r.speciesKey || null });
       const t = taxa.get(id);
