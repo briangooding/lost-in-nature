@@ -6,6 +6,14 @@
   const KM_PER_MI = 1.609344;
   const RADII = { mi: [0.5, 1, 2, 3, 5, 10, 15, 25], km: [1, 2, 3, 5, 10, 15, 25, 40] };
   const PAGE = 40;
+  const FIND_OPTIONS = [
+    { key: "edible", label: "Edible plants" },
+    { key: "fungi", label: "Edible fungi" },
+    { key: "insects", label: "Edible insects" },
+    { key: "medicinal", label: "Medicinal plants & fungi" },
+    { key: "water", label: "Water sources" },
+  ];
+  const FIND_KEYS = FIND_OPTIONS.map((x) => x.key);
   const INSECT_RULES = `<div class="callout warn"><b>Insect rules.</b> <b>Cook everything</b> (roast, fry or boil): raw insects can carry parasites.
     Remove legs and wings from grasshoppers and crickets. <b>Avoid</b> brightly coloured, hairy or foul-smelling insects, and anything that stings or bites hard;
     also avoid ticks, flies, mosquitoes, carrion beetles and blister beetles. Don't collect where pesticides may have been sprayed.
@@ -22,12 +30,14 @@
   };
 
   const prefs = JSON.parse(localStorage.getItem("lin-prefs") || "{}");
+  const savedFind = Array.isArray(prefs.find) ? FIND_OPTIONS.filter((x) => prefs.find.includes(x.key)).map((x) => x.key) : [];
   const defaultUnits = prefs.units || (navigator.language === "en-US" ? "mi" : "km");
   const state = {
     units: defaultUnits,
     radiusKm: prefs.radiusKm || (defaultUnits === "mi" ? 3 * 1.609344 : 5),
     center: prefs.center || null,
     placeName: prefs.placeName || "",
+    find: savedFind,
     area: null,
     you: null,
     tab: "edible",
@@ -43,8 +53,16 @@
     verifying: new Set(), // spots being checked live right now
   };
   const savePrefs = () => localStorage.setItem("lin-prefs", JSON.stringify({
-    units: state.units, radiusKm: state.radiusKm, center: state.center, placeName: state.placeName, lastArea: state.area?.saved ? state.area.id : prefs.lastArea,
+    units: state.units, radiusKm: state.radiusKm, center: state.center, placeName: state.placeName,
+    find: state.find, lastArea: state.area?.saved ? state.area.id : prefs.lastArea,
   }));
+  function updateFindButton() {
+    const labels = FIND_OPTIONS.filter((x) => state.find.includes(x.key)).map((x) => x.label);
+    const button = $("#findBtn");
+    button.textContent = labels.length ? `Finds: ${labels.length}` : "Choose finds";
+    button.title = labels.length ? `Selected: ${labels.join(", ")}. Click to change.` : "Choose what to find before scanning.";
+    button.disabled = !!state.area && !navigator.onLine;
+  }
 
   // ───────────── Formatting ─────────────
   function fmtDist(km) {
@@ -68,6 +86,34 @@
     clearTimeout(toast._t);
     toast._t = setTimeout(() => (t.hidden = true), ms);
   }
+  function showError(msg) {
+    clearTimeout(toast._t);
+    $("#toast").hidden = true;
+    $("#errorText").textContent = msg;
+    $("#errorCopyStatus").textContent = "";
+    const reportText = msg.length > 2000 ? `${msg.slice(0, 2000)}\n[Truncated; use Copy error text for the full message.]` : msg;
+    const reportUrl = new URL("https://github.com/briangooding/lost-in-nature/issues/new");
+    reportUrl.searchParams.set("title", "Lost in Nature error report");
+    reportUrl.searchParams.set("body", `An error occurred in Lost in Nature:\n\n${reportText.split("\n").map((line) => `> ${line}`).join("\n")}`);
+    $("#sendError").href = reportUrl.toString();
+    const dialog = $("#errorDialog");
+    if (!dialog.open) dialog.showModal();
+  }
+  $("#copyError").addEventListener("click", async () => {
+    const status = $("#errorCopyStatus");
+    if (!navigator.clipboard?.writeText) {
+      status.textContent = "Clipboard access is unavailable. Select the error text above to copy it manually.";
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText($("#errorText").textContent);
+      status.textContent = "Error text copied.";
+    } catch (err) {
+      status.textContent = `Couldn't copy automatically: ${err.message}. Select the error text above to copy it manually.`;
+    }
+  });
+  $("#closeError").addEventListener("click", () => $("#errorDialog").close());
+  $("#sendError").addEventListener("click", () => $("#errorDialog").close());
 
   // Reference point for distances: your GPS position if you're in/near the area, else the area centre
   function refPoint() {
@@ -291,9 +337,50 @@
     const lbl = $("#centerLabel");
     if (!state.center) { lbl.textContent = "Search, use your location, or tap the map and choose Search here"; }
     else lbl.textContent = `Centre: ${state.placeName} · ${fmtRadius(state.radiusKm)} radius`;
-    $("#scanBtn").disabled = !state.center || !navigator.onLine;
+    $("#scanBtn").disabled = !state.center || !navigator.onLine || !state.find.length;
     $("#scanBtn").textContent = state.area ? "Rescan" : "Scan area";
+    updateFindButton();
   }
+  const findDialog = $("#findDialog");
+  function updateFindSave() {
+    const selected = $$("[data-find]", findDialog).some((input) => input.checked);
+    $("#findSave").disabled = !selected || (!!state.area && !navigator.onLine);
+  }
+  function openFindDialog() {
+    if (!termsAccepted()) { openTerms(); return; }
+    $$("[data-find]", findDialog).forEach((input) => {
+      input.checked = state.find.includes(input.dataset.find);
+      input.disabled = !!state.area && !navigator.onLine;
+    });
+    $("#findCancel").hidden = !state.find.length;
+    $("#findSave").textContent = state.center ? "Save and search" : "Save selection";
+    const unavailable = !!state.area && !navigator.onLine;
+    $("#findStatus").hidden = !unavailable;
+    $("#findStatus").textContent = unavailable ? "Reconnect before changing finds for a saved area." : "";
+    updateFindSave();
+    if (!findDialog.open) findDialog.showModal();
+  }
+  $("#findBtn").addEventListener("click", openFindDialog);
+  $$("[data-find]", findDialog).forEach((input) => input.addEventListener("change", updateFindSave));
+  $("#findCancel").addEventListener("click", () => findDialog.close());
+  $("#findSave").addEventListener("click", () => {
+    const next = FIND_OPTIONS.filter((x) => $(`[data-find="${x.key}"]`, findDialog).checked).map((x) => x.key);
+    if (!next.length || (state.area && !navigator.onLine)) return;
+    const changed = next.join(",") !== state.find.join(",");
+    state.find = next;
+    savePrefs();
+    updateCenterLabel();
+    findDialog.close();
+    if (changed && state.center) {
+      clearResults();
+      savePrefs();
+      scheduleScan();
+    } else if (changed) render();
+  });
+  findDialog.addEventListener("cancel", (e) => { if (!state.find.length) e.preventDefault(); });
+  findDialog.addEventListener("close", () => {
+    if (!state.find.length && termsAccepted()) setTimeout(openFindDialog, 0);
+  });
   function fillRadius() {
     const sel = $("#radiusSelect");
     const cur = +(state.units === "mi" ? state.radiusKm / KM_PER_MI : state.radiusKm).toFixed(1);
@@ -353,7 +440,7 @@
         setCenter(r, r.name.split(",").slice(0, 2).join(","));
         map.fitBounds(radiusCircle.getBounds(), { padding: [20, 20] });
       }));
-    } catch (err) { toast("Search failed: " + err.message); }
+    } catch (err) { showError("Search failed: " + err.message); }
   });
   document.addEventListener("click", (e) => { if (!e.target.closest(".search, .search-results")) $("#searchResults").hidden = true; });
 
@@ -369,7 +456,7 @@
     }, () => {}, { enableHighAccuracy: true, maximumAge: 15000 });
   }
   $("#gpsBtn").addEventListener("click", () => {
-    if (!("geolocation" in navigator)) return toast("Location isn't available on this device");
+    if (!("geolocation" in navigator)) return showError("Location isn't available on this device");
     toast("Finding your location…");
     navigator.geolocation.getCurrentPosition((p) => {
       state.you = { lat: p.coords.latitude, lng: p.coords.longitude };
@@ -380,15 +467,20 @@
       } else map.setView([state.you.lat, state.you.lng], 15);
       startWatch();
       render();
-    }, (err) => toast("Couldn't get location: " + err.message), { enableHighAccuracy: true, timeout: 20000 });
+    }, (err) => showError("Couldn't get location: " + err.message), { enableHighAccuracy: true, timeout: 20000 });
   });
 
   // ───────────── Scanning ─────────────
   function progress(pct, text) {
     const p = $("#progress");
-    if (pct == null) { p.hidden = true; return; }
+    if (pct == null && !text) {
+      p.hidden = true;
+      p.classList.remove("indeterminate");
+      return;
+    }
     p.hidden = false;
-    $("#progressBar").style.width = `${Math.round(pct)}%`;
+    p.classList.toggle("indeterminate", pct == null);
+    $("#progressBar").style.width = pct == null ? "" : `${Math.round(pct)}%`;
     $("#progressText").textContent = text || "";
   }
 
@@ -396,17 +488,21 @@
   // the OpenStreetMap land and water queries usually take longest.
   const SEG_WEIGHT = { species: 1, locations: 2, gbif: 1.2, water: 2, land: 3.5, nearby: 2.5 };
   const SEG_SECS = { species: 4, locations: 8, gbif: 5, water: 12, land: 20, nearby: 12 };
-  const SEG_LABEL = { nearby: "nearby areas with a similar habitat" };
 
   // Scans start automatically when a location is entered. The short delay means
   // tapping around the map to fine-tune the spot triggers one scan, not one per tap.
   let scanTimer = null, scanSeq = 0;
   function scheduleScan() {
     clearTimeout(scanTimer); scanTimer = null;
-    if (!state.center) {}
-    else if (!termsAccepted()) openTerms();
-    else if (!navigator.onLine) toast("You're offline, so this spot can't be scanned. Open a saved area from the Offline tab.");
-    else { progress(2, "Scanning…"); scanTimer = setTimeout(scan, 800); }
+    scanSeq++;
+    Sources.cancelScan();
+    if (!state.center) progress(null);
+    else if (!termsAccepted()) { progress(null); openTerms(); }
+    else if (!state.find.length) { progress(null); openFindDialog(); }
+    else if (!navigator.onLine) {
+      progress(null);
+      toast("You're offline, so this spot can't be scanned. Open a saved area from the Offline tab.");
+    } else { progress(null, "Preparing scan…"); scanTimer = setTimeout(scan, 800); }
     render(); // results panel: spinner while the scan is about to start (old results already cleared)
   }
 
@@ -423,20 +519,27 @@
     clearTimeout(scanTimer); scanTimer = null;
     if (!state.center) return;
     if (!termsAccepted()) return openTerms();
+    if (!state.find.length) return openFindDialog();
     const seq = ++scanSeq; // a newer scan makes this one stale; its results are then dropped
     const current = () => seq === scanSeq;
     // passed to the data sources: stops a superseded scan before its next request
     const guard = () => { if (!current()) throw new Error("superseded"); };
     const c = { ...state.center }, r = state.radiusKm;
+    const find = [...state.find];
+    const hasSpecies = find.some((x) => ["edible", "fungi", "insects", "medicinal"].includes(x));
+    const wantsWater = find.includes("water");
     Sources.newScan(); // aborts any earlier scan's requests still in flight
     const errors = [];
     const fail = (what) => (e) => { if (e.name !== "AbortError" && e.message !== "superseded") errors.push(`${what}: ${e.message}`); };
 
-    const SEGS = { species: "species", locations: "sighting locations", gbif: "GBIF records", water: "water", land: "land access" };
+    const SEGS = {
+      species: "iNaturalist species", locations: "sighting locations", gbif: "GBIF records",
+      water: "water sources", land: "land access", nearby: "nearby species",
+    };
     const area = {
       id: "a" + Date.now().toString(36), name: state.placeName, createdAt: Date.now(),
-      center: c, radiusKm: r, inat: { taxa: [], obs: [] }, water: [], land: null, nearby: null, saved: false, verified: {},
-      loading: Object.fromEntries(Object.keys(SEGS).map((k) => [k, true])),
+      center: c, radiusKm: r, find, inat: { taxa: [], obs: [] }, water: [], land: null, nearby: null, saved: false, verified: {},
+      loading: { species: hasSpecies, locations: hasSpecies, gbif: hasSpecies, water: wantsWater, land: true, nearby: false },
     };
     loadArea(area); // show the empty area straight away; results fill in below
 
@@ -450,7 +553,8 @@
      */
     const segs = {};
     const track = (k, started = true) => { segs[k] = { t0: started ? Date.now() : 0, f: 0, done: false, note: "" }; };
-    Object.keys(SEGS).forEach((k) => track(k, k !== "locations")); // sighting locations start once species are in
+    // only the sections this search includes (see "Choose finds"); sighting locations start once species are in
+    Object.keys(SEGS).filter((k) => area.loading[k]).forEach((k) => track(k, k !== "locations"));
     const t0 = Date.now();
     let shown = 0;
     const tick = () => {
@@ -464,11 +568,11 @@
         sum += SEG_WEIGHT[k] * Math.min(0.95, sg.f + (1 - sg.f) * 0.7 * creep);
       }
       shown = Math.max(shown, 3 + 95 * (sum / total));
-      const left = Object.keys(segs).filter((k) => !segs[k].done);
+      const keys = Object.keys(segs), left = keys.filter((k) => !segs[k].done);
       const note = left.map((k) => segs[k].note).find(Boolean);
       const secs = Math.round((Date.now() - t0) / 1000);
       progress(shown, left.length
-        ? `Searching: ${left.map((k) => SEGS[k] || SEG_LABEL[k]).join(", ")}…${secs >= 5 ? ` ${secs} s` : ""}${note ? ` · ${note}` : ""}`
+        ? `${keys.length - left.length} of ${keys.length} done · Searching: ${left.map((k) => SEGS[k]).join(", ")}…${secs >= 5 ? ` ${secs} s` : ""}${note ? ` · ${note}` : ""}`
         : "Finishing…");
     };
     const ticker = setInterval(tick, 250);
@@ -510,25 +614,25 @@
       refresh();
     };
 
-    const speciesP = (async () => {
-      try { inatTaxa = await Sources.inatSpecies(c, r, step("species"), (t) => { inatTaxa = t; merge(); }); }
+    const speciesP = hasSpecies ? (async () => {
+      try { inatTaxa = await Sources.inatSpecies(c, r, step("species"), (t) => { inatTaxa = t; merge(); }, find); }
       catch (e) { fail("iNaturalist species")(e); }
       done("species"); merge();
       try {
         if (inatTaxa.length && current()) inatObs = await Sources.inatObservations(c, r, inatTaxa.map((t) => t.id), step("locations"), 2000, (o) => { inatObs = o; merge(); });
       } catch (e) { fail("sighting locations")(e); }
       done("locations"); merge();
-    })();
-    const gbifP = Sources.gbif(c, r, step("gbif"))
+    })() : Promise.resolve();
+    const gbifP = hasSpecies ? Sources.gbif(c, r, step("gbif"), find)
       .then((g) => { gb = g; merge(); })
       .catch(fail("GBIF"))
-      .finally(() => { done("gbif"); refresh(); });
+      .finally(() => { done("gbif"); refresh(); }) : Promise.resolve();
     // nothing mapped inside the area? show the nearest sources just outside it
-    const waterP = Sources.water(c, r, step("water"))
+    const waterP = wantsWater ? Sources.water(c, r, step("water"))
       .then((ws) => (ws.length || !current() ? ws : Sources.nearbyWater(c, r, step("water"))))
       .then((ws) => { if (current()) area.water = ws; })
       .catch(fail("water"))
-      .finally(() => { done("water"); refresh(); });
+      .finally(() => { done("water"); refresh(); }) : Promise.resolve();
     const landP = Sources.land(c, r, step("land"))
       .then((l) => {
         if (!current()) return;
@@ -542,13 +646,14 @@
       await Promise.all([speciesP, gbifP]);
       // Few or no guide species recorded here: borrow from the nearest records at a similar elevation
       const local = area.inat.taxa;
-      if (local.length < 5 && current()) {
+      if (hasSpecies && local.length < 5 && current()) {
+        area.loading.nearby = true;
         track("nearby"); // adds its share to the bar, which pauses until the work catches up
         try {
-          const n = await Sources.nearbySpecies(c, r, new Set(local.map((t) => t.id)), step("nearby"));
+          const n = await Sources.nearbySpecies(c, r, new Set(local.map((t) => t.id)), step("nearby"), 5, find);
           if (n.taxa.length) { nb = n; area.nearby = { radiusKm: n.radiusKm, centerElev: n.centerElev }; merge(); }
         } catch (e) { fail("nearby records")(e); }
-        done("nearby");
+        finally { done("nearby"); }
       }
       await Promise.all([waterP, landP]);
     } finally {
@@ -560,16 +665,22 @@
     clearTimeout(refreshT); refreshT = null;
     state.landCache = new Map(); drawLand(); drawFindings(); render();
     const taxa = area.inat.taxa, water = area.water;
-    if (errors.length) toast("Some data couldn't load (" + errors.join("; ") + ")", 7000);
+    if (errors.length) showError("Some data couldn't load (" + errors.join("; ") + ")");
     else {
       const here = taxa.filter((t) => !t.nb).length, near = taxa.length - here;
-      toast(`Found ${here} useful species here${near ? ` (+${near} from nearby areas)` : ""} and ${water.filter((w) => !w.outside).length} water features${water.some((w) => w.outside) ? " (nearest outside the area shown)" : ""}`, 5000);
+      const summary = [];
+      if (hasSpecies) summary.push(`Found ${here} useful species here${near ? ` (+${near} from nearby areas)` : ""}`);
+      if (wantsWater) summary.push(`${summary.length ? "" : "Found "}${water.filter((w) => !w.outside).length} water features${water.some((w) => w.outside) ? " (nearest outside the area shown)" : ""}`);
+      toast(summary.join(" and "), 5000);
     }
   }
   $("#scanBtn").addEventListener("click", scan);
 
   function loadArea(area) {
     state.area = area;
+    state.find = Array.isArray(area.find)
+      ? FIND_OPTIONS.filter((x) => area.find.includes(x.key)).map((x) => x.key)
+      : [...FIND_KEYS];
     state.focus = null;
     state.shown = {};
     state.landCache = new Map();
@@ -667,9 +778,9 @@
       a.verified[key] = v;
       if (a.saved) await DB.put(a);
       const failed = v.answers.filter((x) => x.error).length;
-      toast(failed === v.answers.length ? "Couldn't reach the land data services, try again in a minute"
-        : `Checked live: ${LAND[v.cls].label}${v.conflict ? " (sources disagree, so the stricter answer is used)" : v.agree ? " (sources agree)" : ""}`, 5000);
-    } catch (e) { toast("Couldn't check land: " + e.message); }
+      if (failed === v.answers.length) showError("Couldn't reach the land data services, try again in a minute");
+      else toast(`Checked live: ${LAND[v.cls].label}${v.conflict ? " (sources disagree, so the stricter answer is used)" : v.agree ? " (sources agree)" : ""}`, 5000);
+    } catch (e) { showError("Couldn't check land: " + e.message); }
     finally {
       state.verifying.delete(key);
       if (state.area === a) { drawFindings(); render(); }
@@ -728,14 +839,23 @@
     return false;
   }
 
+  function renderNotSelected(el, key) {
+    const label = FIND_OPTIONS.find((x) => x.key === key)?.label || key;
+    el.innerHTML = `<div class="empty"><div class="big">🔎</div><p>${esc(label)} weren't included in this search.</p>
+      <button type="button" class="btn" data-choose-find>Choose what to find</button></div>`;
+    $("[data-choose-find]", el).addEventListener("click", openFindDialog);
+  }
+
   function render() {
     const a = state.area;
     const groups = speciesGroups();
     const water = waterItems();
     const L8 = a?.loading;
     const speciesBusy = !!(L8 && (L8.species || L8.gbif));
-    for (const t of ["edible", "fungi", "insects", "medicinal"]) $(`[data-count="${t}"]`).textContent = a ? groups.filter((g) => inTab(g, t)).length + (speciesBusy ? "…" : "") : "";
-    $('[data-count="water"]').textContent = a ? (L8?.water ? "…" : water.length) : "";
+    for (const t of ["edible", "fungi", "insects", "medicinal"]) {
+      $(`[data-count="${t}"]`).textContent = !a ? "" : !state.find.includes(t) ? "—" : groups.filter((g) => inTab(g, t)).length + (speciesBusy ? "…" : "");
+    }
+    $('[data-count="water"]').textContent = !a ? "" : !state.find.includes("water") ? "—" : L8?.water ? "…" : water.length;
 
     $("#areaBar").hidden = !a || state.tab === "offline";
     if (a) {
@@ -770,11 +890,13 @@
         <p class="muted">Going somewhere without signal? Scan the area first, then <b>Save for offline</b>.</p></div>`;
       return;
     }
-    if (state.tab === "water") return renderWater(el, water, groups);
+    if (state.tab === "water") return state.find.includes("water") ? renderWater(el, water, groups) : renderNotSelected(el, "water");
+    if (!state.find.includes(state.tab)) return renderNotSelected(el, state.tab);
 
     let items = groups.filter((g) => inTab(g, state.tab));
     const busyNote = L8 && Object.values(L8).some(Boolean) ? `<div class="callout loading">⏳ Still searching: ${[
-      L8.species && "species", L8.gbif && "museum & survey records (GBIF)", L8.locations && "sighting locations", L8.land && "land access", L8.water && "water"].filter(Boolean).join(", ")}. Results appear as they arrive.</div>` : "";
+      L8.species && "species", L8.gbif && "museum & survey records (GBIF)", L8.locations && "sighting locations", L8.land && "land access",
+      L8.water && "water", L8.nearby && "nearby species"].filter(Boolean).join(", ")}. Results appear as they arrive.</div>` : "";
     if (state.safeOnly) items = items.filter((g) => g.entry.risk === "low");
     if (state.filter) items = items.filter((g) => (g.entry.name + " " + g.entry.sci + " " + g.taxa.map((t) => t.name + " " + t.common).join(" ")).toLowerCase().includes(state.filter));
     sortItems(items, "species");
@@ -1036,7 +1158,8 @@
     await DB.put(a);
     savePrefs();
     render();
-    toast(failed ? `Saved, but ${failed} of ${urls.length} files failed. Refresh while online to retry.` : `“${a.name}” is ready for offline use ✓`, 6000);
+    if (failed) showError(`Saved, but ${failed} of ${urls.length} files failed. Refresh while online to retry.`);
+    else toast(`“${a.name}” is ready for offline use ✓`, 6000);
   }
 
   // ───────────── Connectivity ─────────────
@@ -1074,9 +1197,10 @@
     if (!termsAccepted()) {
       if (!$("#termsAgree").checked) return;
       localStorage.setItem("lin-terms", JSON.stringify({ v: TERMS_VERSION, at: new Date().toISOString() }));
-      if (state.center && !state.area) scheduleScan();
     }
     safety.close();
+    if (!state.find.length) openFindDialog();
+    else if (state.center && !state.area) scheduleScan();
   });
   $("#termsDecline").addEventListener("click", () => {
     const st = $("#termsStatus");
@@ -1095,7 +1219,6 @@
     if (state.center) drawCenter();
     updateCenterLabel();
     netChanged();
-    if (!termsAccepted()) openTerms();
 
     // Re-open the last saved area (works with no connection)
     try {
@@ -1104,6 +1227,9 @@
       if (last) loadArea(last);
       else if (!navigator.onLine && !areas.length) selectTab("offline");
     } catch (e) { console.warn(e); }
+
+    if (!termsAccepted()) openTerms();
+    else if (!state.find.length) openFindDialog();
 
     // Track position quietly if permission was already granted
     navigator.permissions?.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") startWatch(); }).catch(() => {});
