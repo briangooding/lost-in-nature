@@ -67,6 +67,30 @@
     button.textContent = labels.length ? `Finds: ${labels.length}` : "Choose finds";
     button.title = labels.length ? `Selected: ${labels.join(", ")}. Click to change.` : "Choose what to find before scanning.";
     button.disabled = !!state.area && !navigator.onLine;
+    syncLegend();
+  }
+  // The key's find boxes follow what was searched: a group that wasn't searched is
+  // unchecked and greyed out, so the key never claims to show something that isn't
+  // there. This only runs when the searched set changes, so boxes you untick by hand
+  // to declutter the map stay unticked while you look at the same results.
+  let legendFindKey = null;
+  function syncLegend() {
+    const active = areaFind();
+    const key = active.join(",");
+    if (key === legendFindKey) return;
+    legendFindKey = key;
+    for (const k of FIND_KEYS) {
+      const cb = document.querySelector(`#legend input[data-layer="${k}"]`);
+      if (!cb) continue;
+      const on = active.includes(k);
+      cb.checked = on;
+      cb.disabled = !on;
+      state.layers[k] = on;
+      const label = cb.closest("label");
+      label.classList.toggle("not-searched", !on);
+      label.title = on ? "" : "Not included in this search. Use the Finds button to add it.";
+    }
+    drawFindings();
   }
 
   // ───────────── Formatting ─────────────
