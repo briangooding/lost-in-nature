@@ -69,10 +69,11 @@
     button.disabled = !!state.area && !navigator.onLine;
     syncLegend();
   }
-  // The key's find boxes follow what was searched: a group that wasn't searched is
-  // unchecked and greyed out, so the key never claims to show something that isn't
-  // there. This only runs when the searched set changes, so boxes you untick by hand
-  // to declutter the map stay unticked while you look at the same results.
+  // The key's find boxes follow what was searched: only searched groups are ticked,
+  // so the key never claims to show something that isn't there. Ticking an unsearched
+  // group asks whether to search for it (see the legend's change handler). This only
+  // runs when the searched set changes, so boxes you untick by hand to declutter the
+  // map stay unticked while you look at the same results.
   let legendFindKey = null;
   function syncLegend() {
     const active = areaFind();
@@ -84,11 +85,10 @@
       if (!cb) continue;
       const on = active.includes(k);
       cb.checked = on;
-      cb.disabled = !on;
       state.layers[k] = on;
       const label = cb.closest("label");
       label.classList.toggle("not-searched", !on);
-      label.title = on ? "" : "Not included in this search. Use the Finds button to add it.";
+      label.title = on ? "" : "Not included in this search. Tick to search for it.";
     }
     drawFindings();
   }
@@ -514,6 +514,11 @@
   $("#findSave").addEventListener("click", () => {
     const next = FIND_OPTIONS.filter((x) => $(`[data-find="${x.key}"]`, findDialog).checked).map((x) => x.key);
     if (!next.length || (state.area && !navigator.onLine)) return;
+    findDialog.close();
+    applyFind(next);
+  });
+  // Make `next` the searched find groups and search whatever that adds.
+  function applyFind(next) {
     const activeFind = areaFind();
     const changed = next.join(",") !== activeFind.join(",");
     findSelectionConfirmed = true;
@@ -527,13 +532,12 @@
     }
     savePrefs();
     updateCenterLabel();
-    findDialog.close();
     if (changed && state.center) {
       if (state.area && navigator.onLine) scan(next, true);
       else if (!state.area) scheduleScan();
     } else if (state.center && !state.area) scheduleScan();
     else if (changed) render();
-  });
+  }
   findDialog.addEventListener("cancel", (e) => { if (!areaFind().length) e.preventDefault(); });
   findDialog.addEventListener("close", () => {
     if (!areaFind().length && termsAccepted()) setTimeout(openFindDialog, 0);
@@ -1024,7 +1028,41 @@
     setLegend(open);
     localStorage.setItem("lin-key", open ? "open" : "closed");
   });
+  // Ticking a find group the search didn't include: offer to search for it, or cancel.
+  const addFindDialog = $("#addFindDialog");
+  let addFindKey = null;
+  function promptAddFind(key) {
+    const opt = FIND_OPTIONS.find((x) => x.key === key);
+    const online = navigator.onLine;
+    addFindKey = key;
+    $("#addFindTitle").textContent = `Search for ${opt.label.toLowerCase()}?`;
+    $("#addFindText").textContent = !state.center
+      ? `${opt.label} will be added to what you search for.`
+      : online
+        ? `${opt.label} weren't included in this search. Search this area for them too? Results you already have are kept.`
+        : `${opt.label} weren't included in this search, and searching needs a connection. Try again when you're online.`;
+    $("#addFindOk").hidden = !!state.center && !online;
+    $("#addFindOk").textContent = state.center ? "Search" : "Add";
+    $("#addFindCancel").textContent = !!state.center && !online ? "Close" : "Cancel";
+    addFindDialog.showModal();
+  }
+  $("#addFindOk").addEventListener("click", () => {
+    const key = addFindKey;
+    addFindKey = null;
+    addFindDialog.close();
+    if (!key) return;
+    findSelectionConfirmed = true;
+    applyFind(FIND_KEYS.filter((k) => k === key || areaFind().includes(k)));
+  });
+  $("#addFindCancel").addEventListener("click", () => addFindDialog.close());
+  addFindDialog.addEventListener("close", () => { addFindKey = null; });
+
   $$("#legend input").forEach((cb) => cb.addEventListener("change", () => {
+    if (cb.checked && FIND_KEYS.includes(cb.dataset.layer) && !areaFind().includes(cb.dataset.layer)) {
+      cb.checked = false; // stays unticked unless the search actually runs for it
+      promptAddFind(cb.dataset.layer);
+      return;
+    }
     state.layers[cb.dataset.layer] = cb.checked;
     if (cb.dataset.layer === "land") drawLand(); else drawFindings();
   }));
