@@ -50,6 +50,20 @@
       <span id="centerLabel" class="center-label">Search, use your location, or tap the map and choose Search here</span>
       <button type="button" id="scanBtn" class="btn primary" disabled>Scan area</button>
     </div>
+    <div class="coords" id="coords" aria-label="Coordinates">
+      <div class="coord-row" id="coordCenter" hidden>
+        <span class="coord-tag" title="Search centre">📍 <span class="tag-text">Search centre</span></span>
+        <span class="coord-val"><b data-dec></b> <span class="muted" data-dms></span></span>
+        <button type="button" class="btn small" data-copy="center" aria-label="Copy search centre coordinates">Copy</button>
+        <button type="button" class="btn small" data-share="center" aria-label="Share search centre coordinates">Share</button>
+      </div>
+      <div class="coord-row" id="coordYou" hidden>
+        <span class="coord-tag" title="Your GPS position">◎ <span class="tag-text">You</span></span>
+        <span class="coord-val"><b data-dec></b> <span class="muted" data-dms></span> <span class="muted" data-acc></span></span>
+        <button type="button" class="btn small" data-copy="you" aria-label="Copy my coordinates">Copy</button>
+        <button type="button" class="btn small" data-share="you" aria-label="Share my coordinates">Share</button>
+      </div>
+    </div>
   </section>
 
   <main class="layout">

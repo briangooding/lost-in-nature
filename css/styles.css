@@ -125,6 +125,13 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--brand
 .scan-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
 .radius { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
 .center-label { flex: 1; font-size: 13px; color: var(--muted); min-width: 160px; }
+.coords { display: grid; gap: 4px; margin-top: 8px; }
+.coord-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.coord-row[hidden] { display: none; }
+.coord-tag { color: var(--muted); min-width: 110px; }
+.coord-val { flex: 1; min-width: 180px; font-variant-numeric: tabular-nums; }
+.coord-val b { font-weight: 600; user-select: all; }
+.here-pop .here-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .progress {
   position: absolute; z-index: 600; top: 12px; left: 52px; right: 12px;
   display: flex; align-items: center; gap: 10px; padding: 8px 10px;
@@ -304,6 +311,11 @@ html, body { overflow-x: hidden; }
   .progress .bar { flex-basis: 72px; }
   .scan-row { gap: 8px; }
   .center-label { order: 3; flex-basis: 100%; }
+  .coord-row { flex-wrap: nowrap; align-items: flex-start; }
+  .coord-tag { min-width: 0; padding-top: 4px; }
+  .coord-tag .tag-text { display: none; }
+  .coord-val { min-width: 0; padding-top: 4px; }
+  .coord-val .muted { display: block; font-size: 12px; }
   #scanBtn { flex: 1; }
   .tab-content, .toolbar, .area-bar { padding-left: 12px; padding-right: 12px; }
   .tabs button { padding: 9px 8px 7px; font-size: 13px; }

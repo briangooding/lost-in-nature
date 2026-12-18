@@ -19,6 +19,7 @@ It has no backend and no build step, and needs no API keys: just static files yo
 - **Public or private land:** a colour-coded land layer (🟢 public, 🟠 restricted, 🔴 private, ⚪ not mapped, so assume private). Every sighting and water source gets a land badge; cards point to the nearest sighting *on public land*; **Public land only** filters everything; and with GPS on, the app shows what land you're standing on. Data comes from OpenStreetMap worldwide (parks, reserves, national parks, common land, ownership and access tags, farms, housing and industry), plus the USGS [PAD-US](https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview) public-access database in the US. Where areas overlap, the smallest one wins, so a private inholding inside a national forest counts as private.
   - **Second check:** in the US, OpenStreetMap and PAD-US each give their own answer. When they agree the badge says **2 sources**; when they disagree it says **sources disagree** and the more restrictive answer is used. **🔎 Verify land** on any card, or next to "You're on", re-checks that exact spot live against full-detail data: the OpenStreetMap areas that contain it (not the simplified outlines used for the map) and, in the US, the PAD-US record there. Results are kept with the area, including saved ones. Outside the US only OpenStreetMap covers land access, so there the check re-reads its full-detail data rather than a second, independent source.
 - **Map:** colour-coded sightings and water. **Show on map** zooms to one species or source.
+- **Coordinates:** under the search bar, the app shows the latitude and longitude of the search centre and, once GPS is on, of you (with GPS accuracy), in decimal degrees and in degrees-minutes-seconds. Tapping any spot on the map shows that spot's coordinates too. **Copy** puts `lat, lng` on the clipboard (the same format the search box accepts). **Share** opens your phone's share sheet (or copies the text where sharing isn't available) with both formats, an OpenStreetMap link, and a link that opens Lost in Nature centred on that spot, so the person you send it to can scan the same area. Coordinates work offline; only the links need a connection to open.
 - **Save for offline:** stores the findings, photos and map tiles on your device. With no connection the app opens straight to your saved area, and GPS still works, so distances and directions are measured from where you're standing.
 
 ## How to use
@@ -28,6 +29,8 @@ It has no backend and no build step, and needs no API keys: just static files yo
 3. With no signal, open it from your home screen. Your saved areas are under the **⬇ Offline** tab.
 
 Re-save an area (**↻ Refresh offline copy**) before each trip to update it.
+
+To tell someone where you are, press **◎ My location**, then **Share** next to **◎** (or **Copy** and paste the numbers into a text or call). Read the degrees-minutes-seconds line aloud to emergency services if they ask for it.
 
 If an error occurs, **Send to app developer** opens a prefilled GitHub issue draft. Review the text before submitting; issues may be public.
 

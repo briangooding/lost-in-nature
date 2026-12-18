@@ -127,6 +127,72 @@
     return c ? { pt: c, label: "from centre" } : null;
   }
 
+  // ───────────── Coordinates: show, copy, share ─────────────
+  // Decimal degrees (5 places is about 1 m) are what map apps and this app's own
+  // search box accept; degrees-minutes-seconds is what rescue services often read out.
+  const fmtDec = (c) => `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`;
+  function fmtDms(c) {
+    const part = (v, pos, neg) => {
+      let a = Math.round(Math.abs(v) * 36000) / 36000; // round to 0.1″ first so 59.96″ never shows as 60.0″
+      const d = Math.floor(a), m = Math.floor((a - d) * 60), sec = ((a - d) * 3600 - m * 60).toFixed(1);
+      return `${d}°${String(m).padStart(2, "0")}′${sec.padStart(4, "0")}″${v >= 0 ? pos : neg}`;
+    };
+    return `${part(c.lat, "N", "S")} ${part(c.lng, "E", "W")}`;
+  }
+  // A link that opens this app centred on the spot (see readSharedLink), so the
+  // person you send it to can scan the same area.
+  function appLink(c, name) {
+    const u = new URL(location.href.split(/[?#]/)[0]);
+    u.searchParams.set("ll", `${c.lat.toFixed(5)},${c.lng.toFixed(5)}`);
+    if (name) u.searchParams.set("name", name.slice(0, 60));
+    return u.toString();
+  }
+  function coordText(c, label) {
+    const lines = [`${label}: ${fmtDec(c)}`, fmtDms(c)];
+    if (c.acc) lines.push(`GPS accuracy ±${Math.round(c.acc)} m`);
+    lines.push(`Map: https://www.openstreetmap.org/?mlat=${c.lat.toFixed(5)}&mlon=${c.lng.toFixed(5)}#map=16/${c.lat.toFixed(5)}/${c.lng.toFixed(5)}`);
+    return lines.join("\n");
+  }
+  async function copyText(text, done = "Copied") {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
+      await navigator.clipboard.writeText(text);
+      toast(`${done}: ${text.split("\n")[0]}`);
+    } catch {
+      window.prompt("Copy this:", text); // older browsers or a blocked clipboard: let the person copy by hand
+    }
+  }
+  async function shareCoords(c, label, name) {
+    const text = coordText(c, label), url = appLink(c, name);
+    if (navigator.share) {
+      try { await navigator.share({ title: `${label}: ${fmtDec(c)}`, text, url }); return; }
+      catch (err) { if (err.name === "AbortError") return; } // the person cancelled the share sheet
+    }
+    copyText(`${text}\nOpen in Lost in Nature: ${url}`, "Share text copied");
+  }
+  const coordTarget = (which) => which === "you"
+    ? state.you && { c: state.you, label: "My location", name: "" }
+    : state.center && { c: state.center, label: state.placeName ? `Search centre (${state.placeName})` : "Search centre", name: state.placeName };
+  function renderCoords() {
+    for (const [id, which] of [["#coordCenter", "center"], ["#coordYou", "you"]]) {
+      const row = $(id), t = coordTarget(which);
+      row.hidden = !t;
+      if (!t) continue;
+      $("[data-dec]", row).textContent = fmtDec(t.c);
+      $("[data-dms]", row).textContent = fmtDms(t.c);
+      const acc = $("[data-acc]", row);
+      if (acc) acc.textContent = t.c.acc ? `±${Math.round(t.c.acc)} m` : "";
+    }
+  }
+  $("#coords").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-copy], [data-share]");
+    if (!b) return;
+    const t = coordTarget(b.dataset.copy || b.dataset.share);
+    if (!t) return;
+    if (b.dataset.copy) copyText(fmtDec(t.c), "Coordinates copied");
+    else shareCoords(t.c, t.label, t.name);
+  });
+
   // ───────────── Map ─────────────
   const map = L.map("map", { zoomControl: true, preferCanvas: true, worldCopyJump: true }).setView(
     state.center ? [state.center.lat, state.center.lng] : [20, 0], state.center ? 12 : 2);
@@ -260,6 +326,7 @@
     const ll = [state.you.lat, state.you.lng];
     if (!youMarker) youMarker = L.marker(ll, { icon: L.divIcon({ className: "", html: '<div class="you-dot"></div>', iconSize: [16, 16] }), zIndexOffset: 1000, title: "You" }).addTo(map);
     else youMarker.setLatLng(ll);
+    renderCoords();
   }
 
   /*
@@ -298,9 +365,13 @@
       land = `<div>${landBadge(l)}</div>${l.poly ? `<div class="muted">${esc([l.poly.name, l.poly.label, l.poly.owner && "managed by " + l.poly.owner].filter(Boolean).join(" · "))}</div>` : ""}`;
     }
     const online = navigator.onLine;
-    el.innerHTML = `${land}<div class="muted">${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}</div>`
-      + (online ? `<button type="button" class="btn small primary">📍 Search here</button>` : `<div class="muted">Searching a new spot needs a connection.</div>`);
-    if (online) el.querySelector("button").addEventListener("click", () => { map.closePopup(); setCenter({ lat: latlng.lat, lng: latlng.lng }, ""); });
+    const spot = { lat: latlng.lat, lng: latlng.lng };
+    el.innerHTML = `${land}<div><b>${fmtDec(spot)}</b><br><span class="muted">${fmtDms(spot)}</span></div>`
+      + `<div class="here-actions"><button type="button" class="btn small" data-act="copy">Copy</button><button type="button" class="btn small" data-act="share">Share</button></div>`
+      + (online ? `<button type="button" class="btn small primary" data-act="here">📍 Search here</button>` : `<div class="muted">Searching a new spot needs a connection.</div>`);
+    el.querySelector('[data-act="copy"]').addEventListener("click", () => copyText(fmtDec(spot), "Coordinates copied"));
+    el.querySelector('[data-act="share"]').addEventListener("click", () => shareCoords(spot, "Location", ""));
+    if (online) el.querySelector('[data-act="here"]').addEventListener("click", () => { map.closePopup(); setCenter(spot, ""); });
     L.popup({ className: "here-popup", autoPan: false }).setLatLng(latlng).setContent(el).openOn(map);
   }
 
@@ -345,6 +416,7 @@
     $("#scanBtn").disabled = !state.center || !navigator.onLine || !areaFind().length;
     $("#scanBtn").textContent = state.area ? "Rescan" : "Scan area";
     updateFindButton();
+    renderCoords();
   }
   const findDialog = $("#findDialog");
   let findSelectionConfirmed = false;
@@ -525,7 +597,7 @@
     if (!("geolocation" in navigator)) return showError("Location isn't available on this device");
     toast("Finding your location…");
     navigator.geolocation.getCurrentPosition((p) => {
-      state.you = { lat: p.coords.latitude, lng: p.coords.longitude };
+      state.you = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
       drawYou();
       if (!(state.area?.saved && !navigator.onLine)) {
         setCenter(state.you, "My location");
@@ -1318,7 +1390,28 @@
   $("#safetyAgain").addEventListener("click", openTerms);
 
   // ───────────── Boot ─────────────
+  // A shared link (?ll=lat,lng&name=...) opens the app centred there. It's read once,
+  // then removed from the address bar so a reload doesn't keep jumping back to it.
+  function readSharedLink() {
+    const q = new URLSearchParams(location.search);
+    if (!q.has("ll") && !q.has("name")) return null;
+    history.replaceState(null, "", location.pathname + location.hash);
+    const m = (q.get("ll") || "").match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (!m) return null;
+    const lat = +m[1], lng = +m[2];
+    if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+    return { lat, lng, name: (q.get("name") || "").slice(0, 60) };
+  }
+
   async function boot() {
+    const shared = readSharedLink();
+    if (shared) {
+      state.center = { lat: +shared.lat.toFixed(5), lng: +shared.lng.toFixed(5) };
+      state.placeName = shared.name || `Shared location ${state.center.lat.toFixed(4)}, ${state.center.lng.toFixed(4)}`;
+      prefs.lastArea = null; // open the shared spot, not the last saved area
+      savePrefs();
+      map.setView([state.center.lat, state.center.lng], 12);
+    }
     $$(".unit-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.unit === state.units)));
     fillRadius();
     if (state.center) drawCenter();

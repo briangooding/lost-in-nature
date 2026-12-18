@@ -7,7 +7,7 @@
  *  - API calls (iNaturalist, Overpass, Nominatim) are never cached here; saved
  *    findings live in IndexedDB instead.
  */
-const VERSION = "v16";
+const VERSION = "v17";
 const SHELL = `lin-shell-${VERSION}`;
 const RUNTIME = "lin-runtime";
 const OFFLINE = "lin-offline"; // written by the page when an area is saved
