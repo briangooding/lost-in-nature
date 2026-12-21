@@ -81,3 +81,7 @@ Data: observations and photos © iNaturalist contributors (licence shown with ea
 ## Deploy
 
 GitHub Pages serves the `main` branch. In the repository, go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, pick `main` and `/ (root)`, then save. Pushing to `main` updates the live site.
+
+### Site agents
+
+Four AI agents (scanner, competitor analyst, designer, manager) audit this and other sites weekly. See [`agents/README.md`](agents/README.md).
