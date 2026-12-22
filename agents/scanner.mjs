@@ -56,13 +56,16 @@ function auditPage(url, res) {
 async function checkLinks(base, html) {
   const hrefs = [...new Set(all(html, /<(?:a|link|script|img)\b[^>]*(?:href|src)=["'][^"'#]+/gi)
     .map((t) => t.match(/(?:href|src)=["']([^"']+)/i)[1])
-    .filter((h) => !/^(mailto:|tel:|javascript:|data:)/i.test(h)))].slice(0, 30);
+    // Skip non-web schemes and unrendered template placeholders such as ${url}, {{url}} or %7B...%7D.
+    .filter((h) => !/^(mailto:|tel:|javascript:|data:)/i.test(h) && !/\$\{|\{\{|%7B|%24%7B/i.test(h)))].slice(0, 30);
   const broken = [];
   await Promise.all(hrefs.map(async (h) => {
     let u; try { u = new URL(h, base).href; } catch { return; }
     let r = await fetchPage(u, { method: 'HEAD', timeout: 10000 });
-    if (r.status === 405 || r.status === 403) r = await fetchPage(u, { timeout: 10000 });
-    if (!r.ok && r.status !== 429) broken.push(`${u} → ${r.status || r.error}`);
+    if (r.status === 405 || r.status === 403 || r.status === 400) r = await fetchPage(u, { timeout: 10000 });
+    // 401/403/429/999 mean the host refuses automated checks, not that the link is dead.
+    const blocked = [401, 403, 429, 999].includes(r.status);
+    if (!r.ok && !blocked) broken.push(`${u} → ${r.status || r.error}`);
   }));
   return broken;
 }

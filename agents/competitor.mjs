@@ -22,7 +22,14 @@ ${dirv.competitorFocus?.[site.id] ? `Manager asks you to focus on: ${dirv.compet
 Return {"peers":[{"name":"","url":"","summary":"one line","theyDoBetter":["..."],"weDoBetter":["..."],"ideasToBorrow":["concrete, specific feature/UX ideas"]}],"marketNotes":"2-3 sentences on trends"}.
 Only include sites you actually found via search; do not invent URLs.`;
     try {
-      const r = parseJson(await ask({ system, prompt, search: true, maxTokens: 5000 }), { peers: [] });
+      // Retry: web search sometimes returns prose or runs out of tokens before the JSON appears.
+      let r = { peers: [] };
+      for (let attempt = 1; attempt <= 3 && !(r.peers || []).length; attempt++) {
+        const reply = await ask({ system, search: true, maxTokens: 8000,
+          prompt: attempt === 1 ? prompt : `${prompt}\n\nYour previous reply had no usable JSON. Search at most 3 times, then reply with ONLY the JSON object.` });
+        r = parseJson(reply, { peers: [] }) || { peers: [] };
+        if (!(r.peers || []).length) log('competitor', `${site.name}: attempt ${attempt} gave no peers (${reply.slice(0, 120).replace(/\s+/g, ' ')})`);
+      }
       out.push({ site: site.id, ...r });
       known[site.id] = [...new Set([...seen, ...(r.peers || []).map((p) => p.url)])];
       log('competitor', `${site.name}: ${(r.peers || []).length} peer(s)`);
