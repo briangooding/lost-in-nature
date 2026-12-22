@@ -1,0 +1,550 @@
+[
+  {
+    "site": "lost-in-nature",
+    "proposals": [
+      {
+        "id": "safety-and-land-disclaimer",
+        "title": "Add a dismissible safety banner and a land-access explainer",
+        "why": "The app tells people what to eat, drink and use as medicine, but shows no warning on the first screen. Land badges also need a source and a legality caveat, since 'public' does not mean foraging is allowed.",
+        "impact": "high",
+        "effort": "s",
+        "sketch": "+------------------------------------------------+\n| ⚠ Sightings ≠ proof. Verify with an expert     |\n| before eating. Treat all water. Public land    |\n| may still ban foraging.  [Details] [Got it]    |\n+------------------------------------------------+\n\nResult card:\n+------------------------------------------------+\n| Wild garlic        [Public ⓘ]   12 sightings   |\n| ⓘ Land data: OpenStreetMap, updated at scan.   |\n|   Check local rules. Unmapped = assume private.|\n+------------------------------------------------+\n| Details sheet: sources, accuracy, ethics:      |\n| verify, ask permission, take only what you need|\n+------------------------------------------------+",
+        "changes": [
+          "Add a compact banner under the header with 'Got it' dismissal stored in localStorage; it reappears after 30 days and the 'Details' link stays in the footer",
+          "Write a short 'Details' bottom sheet covering sightings-based data, misidentification risk, water treatment, and the ethics rules (verify, ask permission, take only what you need)",
+          "Add an ⓘ tooltip or sheet on each land badge giving the data source, the scan date, and the line 'Public land does not mean foraging is allowed'",
+          "Show the safety line again at the top of the saved offline view and in the printed or shared output",
+          "Add a one-line caveat under 'Unmapped (assume private)'"
+        ],
+        "files": [
+          "index.html",
+          "css/styles.css",
+          "js/ui.js",
+          "js/land-badges.js"
+        ],
+        "addresses": [
+          "ux-no-safety-disclaimer-above-fold",
+          "ux-land-access-legal-clarity",
+          "Forage (foragemap.com)",
+          "Mushroom Tracker: ID & Map"
+        ]
+      },
+      {
+        "id": "guided-three-step-scan",
+        "title": "Replace the scan row with a numbered 3-step flow",
+        "why": "New users can't tell what to do first: the radius select, category chooser, hint and disabled button all sit on one line. A clear order of steps cuts first-run confusion and frees up the mobile screen.",
+        "impact": "high",
+        "effort": "m",
+        "sketch": "+--------------------------------------------+\n| Lost in Nature              [km/mi] [☾]    |\n+--------------------------------------------+\n| 1 Where?  [Search place…][📍 My location]  |\n|    52.2053, 0.1218 ±15 m  [Details ▾]      |\n| 2 What?   (🌿)(🍄)(🐛)(💊)(💧)  all ✓       |\n| 3 How far? [ 5 km ▾ ]                      |\n| [        Scan this area        ]           |\n+--------------------------------------------+\n|              MAP (min 40% height)          |\n|  [Legend ▸]                                |\n+--------------------------------------------+",
+        "changes": [
+          "Restructure the locator and scan controls into steps 1 Where, 2 What and 3 How far, with one primary 'Scan this area' button",
+          "Replace the 'Choose what to find' dropdown with category chips that are all selected by default, so the button is enabled as soon as a location exists",
+          "Collapse the decimal/DMS coordinates, accuracy, Copy and Share into a 'Details ▾' disclosure",
+          "Make the legend a collapsed chip over the map instead of an overlay",
+          "Add aria-label to the unlabeled input and use matching category names across chips, legend and tabs",
+          "Cap the controls height on phones so the map gets at least 40% of the viewport"
+        ],
+        "files": [
+          "index.html",
+          "css/styles.css",
+          "js/app.js",
+          "js/ui.js"
+        ],
+        "addresses": [
+          "ux-unclear-first-run-flow",
+          "ux-mobile-layout-density",
+          "ux-coordinate-tools-prominence",
+          "input-no-label",
+          "ux-tab-categories-confusing"
+        ]
+      },
+      {
+        "id": "offline-first-prompt",
+        "title": "Surface 'Save before you go' offline readiness on the first screen",
+        "why": "Offline use is the core promise, but the control only shows up after a scan and 'Offline' is the last tab. Users need to prepare while they still have signal.",
+        "impact": "high",
+        "effort": "m",
+        "sketch": "+--------------------------------------------+\n| ● Online — save an area before you go      |\n| [ Install app ]  [ Save area for offline ] |\n+--------------------------------------------+\n After scan:\n+--------------------------------------------+\n| ✔ Saved: Cambridge 5 km · 2 Jun · 4.2 MB   |\n| [Update] [Delete]                          |\n+--------------------------------------------+\n Offline state:\n| ○ Offline — showing saved area 'Cambridge' |",
+        "changes": [
+          "Add a status strip at the top showing online or offline state and the saved-area name and date",
+          "Show an 'Install app' button using the beforeinstallprompt event, with iOS 'Share → Add to Home Screen' instructions",
+          "Show 'Save area for offline' right after a scan, with a size estimate, and keep it visible in the results header",
+          "Move Offline to the first tab or a persistent header icon, and list saved areas with Update and Delete",
+          "When offline, auto-open the most recent saved area and disable controls that need network, with an explanation",
+          "Check that the service worker precaches the shell and map tiles for the saved bounding box"
+        ],
+        "files": [
+          "index.html",
+          "sw.js",
+          "js/offline.js",
+          "js/ui.js",
+          "manifest.webmanifest"
+        ],
+        "addresses": [
+          "ux-offline-value-not-surfaced-before-need",
+          "iNaturalist",
+          "Mushroom Tracker: ID & Map"
+        ]
+      },
+      {
+        "id": "clear-results-toolbar",
+        "title": "Clarify result sorting and filters, and add confidence and in-season cues",
+        "why": "'Best bet', 'Most sightings' and 'Lower-risk only' don't say what they mean, and the toolbar only appears after a scan. Per-card evidence and seasonality help foragers judge results with no signal.",
+        "impact": "medium",
+        "effort": "m",
+        "sketch": "+--------------------------------------------+\n| 24 results   Sort: [Most recent sightings ▾]|\n| ☐ Hide toxic lookalikes ⓘ  ☐ In season now |\n+--------------------------------------------+\n| Chanterelle                 [Public]       |\n| ●●●○ 18 sightings · last 3 wks             |\n| J F M A M J J A S O N D                    |\n| ░ ░ ░ ░ ░ ▓ ▓ ▓ ▓ ▓ ░ ░   ⚠ lookalike     |\n+--------------------------------------------+",
+        "changes": [
+          "Rename the sort options to plain language: 'Most sightings', 'Most recent', 'Nearest', and drop 'Best bet' unless a tooltip defines it",
+          "Rename 'Lower-risk only' to 'Hide toxic lookalikes' and explain it in an ⓘ tooltip",
+          "Add an 'In season now' filter based on the current month and per-species month data",
+          "Show a confidence dot scale and the last-sighting date on each card, derived from observation count and recency",
+          "Render a 12-month seasonality bar on each card, using a bundled static lookup table",
+          "Show the toolbar greyed out before the first scan instead of hiding it"
+        ],
+        "files": [
+          "js/results.js",
+          "js/species-data.json",
+          "css/styles.css",
+          "index.html"
+        ],
+        "addresses": [
+          "ux-toolbar-hidden-until-results",
+          "ux-tab-categories-confusing",
+          "Falling Fruit",
+          "Forage (foragemap.com)",
+          "iNaturalist"
+        ]
+      },
+      {
+        "id": "fix-metadata-and-sources",
+        "title": "Fix the broken GBIF link, add a visible sources list, and complete share metadata",
+        "why": "The GBIF link returns 403, which looks broken and weakens trust. Sources need credit, and shared links currently show no preview card.",
+        "impact": "low",
+        "effort": "s",
+        "sketch": "Footer:\n+--------------------------------------------+\n| Data sources & licences                    |\n|  • iNaturalist (CC-BY-NC)  • GBIF (CC0/BY) |\n|  • OpenStreetMap (ODbL)    • Land: OSM     |\n| Report a problem · GitHub                  |\n+--------------------------------------------+\n<head>\n og:title og:description og:image og:url\n <link rel=canonical href=…>",
+        "changes": [
+          "Replace the GBIF link with a working URL such as https://www.gbif.org/occurrence/search, or link to the dataset docs, and check the rest of the links",
+          "Add a footer 'Data sources & licences' section listing each source and its licence",
+          "Add og:title, og:description, og:image (1200x630), og:url and twitter:card meta tags",
+          "Add a canonical link to the GitHub Pages URL",
+          "Add a 'Report a problem' link to a prefilled GitHub issue, which works without a backend"
+        ],
+        "files": [
+          "index.html",
+          "assets/og-image.png"
+        ],
+        "addresses": [
+          "broken-links",
+          "no-open-graph",
+          "no-canonical",
+          "Forage For All"
+        ]
+      }
+    ]
+  },
+  {
+    "site": "quiet-water-finder",
+    "proposals": [
+      {
+        "id": "first-search-examples",
+        "title": "One-tap example searches and auto-run first result",
+        "why": "The empty sidebar shows a long explainer and nothing else, so new visitors may leave before seeing value. Example regions get them to a ranked list in one tap.",
+        "impact": "high",
+        "effort": "s",
+        "sketch": "+----------------------------------------------+\n| Quiet Water Finder                           |\n| [ Search a town, park or ZIP ] [Near me]     |\n| Try an example:                              |\n| (Hudson Valley NY) (Driftless WI) (Ocala FL) |\n| (Willamette OR)                              |\n|                                              |\n| ▸ How scores work (collapsed)                |\n|----------------------------------------------|\n| Map shows pins after first tap               |\n+----------------------------------------------+",
+        "changes": [
+          "Add example-place chips under the search box that fill the input and run the search",
+          "Collapse the 'How it works' text into a <details> element, closed by default",
+          "Optionally run a default example on first visit (when no URL state), with a dismissible 'Showing example: Hudson Valley' note",
+          "Add a short one-line value statement above the search box"
+        ],
+        "files": [
+          "index.html",
+          "app.js",
+          "style.css"
+        ],
+        "addresses": [
+          "ux-no-first-search-guidance"
+        ]
+      },
+      {
+        "id": "score-breakdown-and-photo-signals",
+        "title": "Explain the score and enrich spot cards with photographer info",
+        "why": "The score rewards 'unvisited' rather than insect quality, which is opaque and may mislead. Showing score components plus distance, walk time, area, and taxa already seen lets photographers judge a spot.",
+        "impact": "high",
+        "effort": "m",
+        "sketch": "+--------------------------------------------+\n| Unnamed pond near Cole Rd           Score 78|\n| 4.2 mi away · 0.3 mi walk from parking     |\n| 12 ac · BLM · Open access                  |\n|--------------------------------------------|\n| Why this score        [?]                  |\n| Still water        ████████░░  +30         |\n| Away from road     ██████░░░░  +20         |\n| Few records        █████░░░░░  +15         |\n| Insects seen: 6 odonates, 2 mayflies       |\n| Best season: Jun–Aug                       |\n| [iNaturalist records] [Directions] [Save]  |\n+--------------------------------------------+",
+        "changes": [
+          "Rename 'Hidden score' to 'Quiet-water score' and add a tooltip/popover explaining each component",
+          "Render a small bar breakdown per factor in the detail view",
+          "Compute and show straight-line distance from the search point and walk distance from the nearest parking point",
+          "Show acreage and the taxa already seen, pulled from the existing iNaturalist query (counts of Odonata/Ephemeroptera)",
+          "Show best season from observation months histogram",
+          "Add a 'Prefer sites with insect records' toggle that flips the obscurity weighting"
+        ],
+        "files": [
+          "app.js",
+          "style.css",
+          "index.html"
+        ],
+        "addresses": [
+          "ux-score-opaque-and-counterintuitive",
+          "ux-results-lack-photo-relevant-info"
+        ]
+      },
+      {
+        "id": "access-safety-caveats",
+        "title": "Add visible access, data-accuracy and safety notices",
+        "why": "The tool directs people to remote federal land based on datasets with known errors, and the 'Open access only' filter implies certainty it can't give. A clear caveat protects users and builds trust.",
+        "impact": "high",
+        "effort": "s",
+        "sketch": "+--------------------------------------------+\n| Spot detail                                |\n| ⚠ Verify access before you go              |\n|  Land data may be outdated: check for      |\n|  closures, private inholdings and fences.  |\n|  [Open managing agency page] [Report issue]|\n|--------------------------------------------|\n| Filters                                    |\n| [x] Open access only (per source data)     |\n|                                            |\n| Footer: Data sources · Limits · Safety     |\n+--------------------------------------------+",
+        "changes": [
+          "Add a compact warning block in every spot detail with a link to the managing agency, when the data provides one",
+          "Relabel the filter 'Open access only (per source data)' with a tooltip explaining limits",
+          "Add a one-time dismissible first-use notice covering data accuracy, seasonal closures and remote-area safety",
+          "Add a footer 'Data & limits' section listing sources and their update dates",
+          "Add a 'Report an issue' link to a prefilled GitHub issue"
+        ],
+        "files": [
+          "index.html",
+          "app.js",
+          "style.css"
+        ],
+        "addresses": [
+          "ux-trust-data-limits-and-access"
+        ]
+      },
+      {
+        "id": "shareable-url-and-saved-spots",
+        "title": "URL-encoded searches and locally saved spots",
+        "why": "Photographers plan at home and visit later with poor signal, but results vanish on reload. URL state and localStorage need no backend and make findings shareable.",
+        "impact": "medium",
+        "effort": "m",
+        "sketch": "+--------------------------------------------+\n| Results (14)    [Copy link] [Saved (3)]    |\n|--------------------------------------------|\n| ☆ Cole Rd pond                        78   |\n| ★ Spring Run seep                     74   |\n| ☆ Beaver flat                         71   |\n|--------------------------------------------|\n| URL: ...#q=42.1,-73.9&r=10&f=open&s=abc123 |\n|                                            |\n| Saved: [Export GPX] [Export list]          |\n+--------------------------------------------+",
+        "changes": [
+          "Write search center, radius, filters and selected spot id to the URL hash and restore on load",
+          "Add a 'Copy link' button",
+          "Add a star toggle on cards that stores spot id, name, coords and score in localStorage",
+          "Add a 'Saved' view that works without re-querying",
+          "Add GPX/CSV export of saved spots for offline GPS apps"
+        ],
+        "files": [
+          "app.js",
+          "index.html",
+          "style.css"
+        ],
+        "addresses": [
+          "ux-engagement-no-save-or-share"
+        ]
+      },
+      {
+        "id": "fix-links-and-share-meta",
+        "title": "Fix broken links and add share/SEO metadata",
+        "why": "Template-string URLs are rendered literally and return 404s, and a missing Google Fonts reference breaks a resource. There is also no description or preview card for shared links.",
+        "impact": "medium",
+        "effort": "s",
+        "sketch": "<head>\n <title>Quiet Water Finder</title>\n <meta name=\"description\" content=\"Find public\n   land beside ponds and streams, ranked for\n   photographing dragonflies and other aquatic\n   insects.\">\n <link rel=\"canonical\" href=\"https://briangooding\n   .github.io/quiet-water-finder/\">\n <meta property=\"og:title\" ...>\n <meta property=\"og:description\" ...>\n <meta property=\"og:image\" content=\"og.png\">\n <meta name=\"theme-color\" content=\"#0e2a33\">\n <link rel=\"manifest\" href=\"manifest.json\">\n</head>",
+        "changes": [
+          "Find where the `${esc(o.url)}` and iNaturalist `${s.lat...}` strings are emitted as plain strings and switch them to real template literals or correctly built hrefs",
+          "Fix the Google Fonts <link> to a full css2?family=... URL, or self-host the fonts",
+          "Add meta description, canonical, Open Graph and Twitter tags, plus a 1200x630 og.png",
+          "Add theme-color and a minimal manifest.json with icons",
+          "Run a link check after the fix"
+        ],
+        "files": [
+          "index.html",
+          "app.js",
+          "manifest.json",
+          "og.png"
+        ],
+        "addresses": [
+          "broken-links",
+          "no-meta-description",
+          "no-open-graph",
+          "no-theme-color",
+          "no-canonical",
+          "no-manifest"
+        ]
+      }
+    ]
+  },
+  {
+    "site": "briangooding-com",
+    "proposals": [
+      {
+        "id": "fix-broken-assets-and-speed",
+        "title": "Fix broken fonts/icons and cut the 7.5s first response",
+        "why": "Google Fonts, the favicon and the apple-touch-icon all 404, and the HTML takes 7.5s to arrive. Visitors who license music will leave before a slow, partly broken page loads.",
+        "impact": "high",
+        "effort": "m",
+        "sketch": "BEFORE                    AFTER\n+----------------+        +----------------+\n| (blank 7.5s)   |        | [fav] Brian G. |\n| fallback font  |        | self-hosted    |\n| no favicon     |        | font, cached   |\n| 5x 404 requests|        | 0x 404 requests|\n+----------------+        +----------------+\n\nTTFB target: <800 ms (static cache)\nThird-party scripts: 6 -> 2\nFonts: /assets/fonts/*.woff2\nIcons: favicon.svg, apple-touch-icon.png",
+        "changes": [
+          "Replace the fonts.googleapis.com/gstatic preconnect and link tags with self-hosted woff2 files using font-display: swap",
+          "Re-upload favicon.svg and apple-touch-icon.png to /assets/icons/ or fix the ?v=5 paths in the theme header",
+          "Turn on full-page caching (static HTML cache plugin or CDN edge cache) to remove the 7.5s TTFB",
+          "Audit the 5-6 third-party scripts; remove unused ones and load the rest with defer or on interaction",
+          "Re-run the link check until 0 broken resources"
+        ],
+        "files": [
+          "wp-content/themes/afterimage/header.php",
+          "wp-content/themes/afterimage/functions.php",
+          "wp-content/themes/afterimage/assets/icons/",
+          "wp-content/themes/afterimage/assets/fonts/"
+        ],
+        "addresses": [
+          "broken-links",
+          "slow-response",
+          "many-external-scripts"
+        ]
+      },
+      {
+        "id": "hero-with-three-paths",
+        "title": "Add a one-line hero and three audience paths",
+        "why": "Licensors, photo buyers and Patreon fans currently get equal-weight links with no explanation. A short statement of what Brian does, plus three labelled entry points, lets each visitor self-select in seconds.",
+        "impact": "high",
+        "effort": "s",
+        "sketch": "+------------------------------------------------+\n| BRIAN GOODING                    [Listen][Contact]|\n|                                                |\n|  Ambient cinematic music & photography         |\n|  for film, documentary and games.              |\n|                                                |\n| +--------------+ +-------------+ +------------+ |\n| | MUSIC FOR    | | PHOTOGRAPHY | | SUPPORT    | |\n| | PICTURE      | | Prints &    | | Patreon:   | |\n| | License /    | | licensing   | | early      | |\n| | commission > | | enquiries > | | tracks >   | |\n| +--------------+ +-------------+ +------------+ |\n|                                                |\n|  Instagram · YouTube · Spotify · Apple Music   |\n+------------------------------------------------+",
+        "changes": [
+          "Write a 1-sentence hero statement naming the work and the audience",
+          "Add three equal cards: 'Music for picture' (licensing page), 'Photography' (projects and enquiry), 'Support' (Patreon)",
+          "Move social and streaming links into a quieter footer-style row below the cards",
+          "Add a persistent header CTA 'License music' that links to the licensing section",
+          "Make the cards stack on mobile with 44px+ tap areas"
+        ],
+        "files": [
+          "front-page.php",
+          "wp-content/themes/afterimage/style.css",
+          "header.php"
+        ],
+        "addresses": [
+          "ux-competing-audiences-and-ctas",
+          "ux-no-licensing-pathway"
+        ]
+      },
+      {
+        "id": "licensing-page-with-listen-reel",
+        "title": "Build a licensing page with a quick-listen reel and mood-tagged tracks",
+        "why": "Composers are judged by ear within 30 seconds, and film makers need a clear route to license. A playable reel plus a short enquiry path turns visits into leads without any backend.",
+        "impact": "high",
+        "effort": "m",
+        "sketch": "+------------------------------------------------+\n| MUSIC FOR PICTURE                              |\n| [ > Play showreel 2:30 ]  ───●────── 0:42      |\n|                                                |\n| Filter: [All][Tension][Wonder][Nature][Space]  |\n| +--------------------------------------------+ |\n| | > Track title    Wonder · 60bpm · 3:12  [Q]| |\n| | > Track title    Tension · 48bpm · 2:40 [Q]| |\n| | > Track title    Nature · 72bpm · 4:05  [Q]| |\n| +--------------------------------------------+ |\n| Credits: Film A · Doc B · Game C               |\n|                                                |\n| LICENSE OR COMMISSION                          |\n| Name [____] Project [____] Use [v]             |\n| [ Send enquiry ]   or email hello@...          |\n+------------------------------------------------+\n[Q] = prefilled enquiry for that track",
+        "changes": [
+          "Create a /music-for-picture page with an embedded reel (Bandcamp, SoundCloud or self-hosted mp3, tap-to-play)",
+          "List 8-12 tracks with mood, tempo and use tags and a simple JS filter",
+          "Add a credits strip of films, documentaries and games with links",
+          "Add an enquiry form via a static form service (Formspree or Netlify Forms) with a mailto fallback; each track's [Q] button prefills the track name",
+          "Add a short note on licence types and typical turnaround"
+        ],
+        "files": [
+          "page-music-for-picture.php",
+          "assets/js/track-filter.js",
+          "assets/css/licensing.css"
+        ],
+        "addresses": [
+          "ux-no-sample-reel-or-playable-proof",
+          "ux-no-licensing-pathway"
+        ]
+      },
+      {
+        "id": "about-and-photo-enquiry",
+        "title": "Add a short bio, contact details and per-project photo enquiry buttons",
+        "why": "There's no visible evidence of who Brian is, where he works or how to reach him, and photography buyers have no route to buy or license an image. Both gaps cost trust and sales.",
+        "impact": "medium",
+        "effort": "s",
+        "sketch": "+--------------------------------------+\n| [portrait]  Brian Gooding            |\n|             Composer & photographer  |\n|             Based in <place>         |\n| 2-3 lines on approach and credits.   |\n| Selected: Film A · Doc B · Game C    |\n| hello@briangooding.com  [Contact]    |\n+--------------------------------------+\n| PROJECT: Winter Fields               |\n| [img][img][img]                      |\n| Prints & licensing: [Enquire about   |\n| this project]  (prefills subject)    |\n+--------------------------------------+",
+        "changes": [
+          "Add an About block with portrait, location, 2-3 sentence bio and selected credits on the homepage and a /about page",
+          "Show a visible email address and a contact link in the header and footer",
+          "Add an 'Enquire about this project' mailto or form link on each photography project, with the project name prefilled",
+          "Add a short note on print sizes and licensing for editorial and commercial use",
+          "Keep Person structured data consistent with the visible bio"
+        ],
+        "files": [
+          "page-about.php",
+          "single-project.php",
+          "footer.php",
+          "front-page.php"
+        ],
+        "addresses": [
+          "ux-no-about-or-contact-trust-signals",
+          "ux-photo-buying-unclear"
+        ]
+      },
+      {
+        "id": "metadata-share-card-and-mobile-audio",
+        "title": "Tidy metadata, share card and mobile image-sound pairings",
+        "why": "Small fixes to the title, description, share image, theme colour and mobile audio controls improve search snippets, link previews and the phone experience, where many visitors arrive from social links.",
+        "impact": "medium",
+        "effort": "s",
+        "sketch": "SHARE CARD 1200x630       MOBILE PAIRING\n+--------------------+    +--------------+\n| [dark photo]       |    | [img lazy]   |\n| BRIAN GOODING      |    | (  > Play  ) |\n| Ambient cinematic  |    |  44px button |\n| music & photography|    | ──●───  1:20 |\n+--------------------+    +--------------+\n\n<title> Brian Gooding | Cinematic Ambient Music  (<60)\ntheme-color: #0e0e10  color-scheme: dark light",
+        "changes": [
+          "Shorten title to under 65 characters, e.g. 'Brian Gooding – Ambient Cinematic Composer & Photographer'",
+          "Write a 140-160 character meta description distinct from the title, and a different og:description",
+          "Design a 1200×630 share card with name and tagline, and add descriptive og:image:alt",
+          "Add theme-color meta, a minimal manifest.webmanifest, and prefers-color-scheme default with a visible theme toggle",
+          "Make audio tap-to-play with 44px controls, preload='none', and lazy-loaded responsive srcset images"
+        ],
+        "files": [
+          "header.php",
+          "functions.php",
+          "manifest.webmanifest",
+          "assets/js/theme-toggle.js",
+          "assets/css/player.css"
+        ],
+        "addresses": [
+          "title-length",
+          "short-meta-description",
+          "no-theme-color",
+          "no-manifest",
+          "ux-social-share-preview-single-image",
+          "ux-mobile-image-sound-pairing",
+          "ux-theme-toggle-and-flash-state"
+        ]
+      }
+    ]
+  },
+  {
+    "site": "another-backpack",
+    "proposals": [
+      {
+        "id": "fix-share-metadata",
+        "title": "Fix homepage share cards and shorten the title",
+        "why": "The homepage og:title is the template name \"galleries\" and twitter:title is a zero-width space, so every share on Slack, iMessage, X or Facebook looks broken. This is the cheapest high-visibility fix on the site.",
+        "impact": "high",
+        "effort": "s",
+        "sketch": "Share card (Slack / iMessage) after fix\n+------------------------------------------+\n| [ hero photo 1200x630 ]                  |\n|                                          |\n+------------------------------------------+\n| anotherbackpack.com                      |\n| Another Backpack: Travel Photo Essays    |\n|   2007-2015                              |\n| Photo essays and field notes from 14     |\n| countries on 4 continents, by Brian      |\n| Gooding.                                 |\n+------------------------------------------+\n\n<title> (58 chars):\nAnother Backpack | Travel Photo Essays 2007-15",
+        "changes": [
+          "Set og:title and twitter:title on the homepage to 'Another Backpack: Travel Photo Essays 2007–2015'",
+          "Replace the zero-width-space twitter:title with the same string",
+          "Write one description (under 160 chars) and reuse it for meta description, og:description and twitter:description",
+          "Add a 1200x630 og:image and twitter:card=summary_large_image, using a hand-picked hero photo",
+          "Shorten <title> to under 65 chars and decode the &#8211; entity to a plain pipe or dash",
+          "Spot-check the homepage in the Facebook Sharing Debugger and the X/Slack unfurl"
+        ],
+        "files": [
+          "header.php or <head> template",
+          "SEO plugin settings or head partial",
+          "/assets/og-home.jpg"
+        ],
+        "addresses": [
+          "ux-og-title-wrong-on-home",
+          "title-length"
+        ]
+      },
+      {
+        "id": "archive-intro-and-bridge",
+        "title": "Add an archive intro strip and a bridge back to briangooding.com",
+        "why": "Newcomers, especially referrals from briangooding.com, can't tell who made the site, that it is a finished 2007–2015 archive, or what they'll find. A short framing block and a visible return link fix this without changing the gallery.",
+        "impact": "high",
+        "effort": "s",
+        "sketch": "+--------------------------------------------------+\n| another backpack     Essays Notes Best Of  [=]   |\n| Part of Brian Gooding's work -> briangooding.com |\n+--------------------------------------------------+\n|  A travel archive, 2007-2015                     |\n|  Photo essays and field notes from 14 countries  |\n|  across Asia, South America, Europe and the US.  |\n|  I'm Brian Gooding. The trips are over; the      |\n|  photographs are here.                           |\n|                                                  |\n|  [Start with the Best Of]  [Browse by country]   |\n|  Looking for current work? briangooding.com ->   |\n+--------------------------------------------------+\n| [photo grid ...]                                 |",
+        "changes": [
+          "Add a 3-4 sentence intro block above the grid: who, what, date range, what's inside (photo essays vs field notes)",
+          "Add two buttons: 'Start with the Best Of' and 'Browse by country'",
+          "Add a slim top bar link 'Part of Brian Gooding's work → briangooding.com'",
+          "Add a matching 'Current work' link in the footer",
+          "Append ?ref=anotherbackpack to outbound links so the bridge can be measured",
+          "Show the intro only on the homepage and keep it under about 160px tall on mobile"
+        ],
+        "files": [
+          "index.html / front-page template",
+          "header partial",
+          "main.css"
+        ],
+        "addresses": [
+          "ux-no-archive-framing",
+          "ux-no-cross-site-bridge",
+          "Thomas Fitzgerald Photography – The PhotoJournal"
+        ]
+      },
+      {
+        "id": "editorial-nav-and-mobile-menu",
+        "title": "Add editorial entry points to the nav and make the mobile menu usable",
+        "why": "Today the menu is only a country tree, so visitors who don't know where to look have no way in. Adding About, Best Of, Essays/Field Notes and Years gives them a way to start, and separating the parent link from its expand control fixes the touch problem.",
+        "impact": "medium",
+        "effort": "m",
+        "sketch": "Desktop:\n Best Of | Essays | Field Notes | Places v | About\n\nMobile (hamburger open):\n+------------------------------+\n| Best Of                      |\n| Essays                       |\n| Field Notes                  |\n| Years                  [ + ] |\n| Places                 [ + ] |\n|  > Asia (all)          [ + ] |\n|     China                    |\n|     Hong Kong                |\n|  > South America (all) [ + ] |\n| About & Contact              |\n| [ Dark | Light ]  theme      |\n+------------------------------+\nParent label = link, [+] = expand only (44px)",
+        "changes": [
+          "Add top-level items: Best Of (a curated page of 12-20 essays), Essays, Field Notes, Years, About & Contact",
+          "Move the country tree under a 'Places' item",
+          "Render each parent as a link plus a separate 44x44px expand button with aria-expanded",
+          "Add 'Asia (all)' style first children so the parent page stays reachable",
+          "Create static pages for Best Of, About/Contact and Year indexes (2007…2015)",
+          "Replace the icon-only theme toggle with a labeled 'Dark / Light' control and honor prefers-color-scheme on first visit"
+        ],
+        "files": [
+          "nav partial / menu template",
+          "nav.js",
+          "main.css",
+          "/best-of/",
+          "/about/",
+          "/years/"
+        ],
+        "addresses": [
+          "ux-nav-geography-only",
+          "ux-mobile-menu-depth",
+          "ux-theme-default-dark-flash",
+          "Kathmandu & Beyond – Photo Essays"
+        ]
+      },
+      {
+        "id": "essay-teasers-and-next-links",
+        "title": "Add one-line teasers to the index and 'next essay' links at the end of essays",
+        "why": "Peers use a short curiosity hook per story and theme collections to keep people reading, whereas this archive offers only photos and a country tree. Teasers and next/related links turn single visits into longer sessions.",
+        "impact": "high",
+        "effort": "m",
+        "sketch": "Index card:\n+--------------------+\n| [ cover photo ]    |\n| Night Trains, Laos |\n| 24 photos · 2011   |\n| Eleven hours, one  |\n| broken fan, and a  |\n| sunrise at Vang    |\n| Vieng.             |\n+--------------------+\n\nEnd of essay:\n--------------------------------------------\n Next: Slow Boat to Luang Prabang  ->\n More like this: [Trains] [Night] [Laos]\n Related: Hanoi Rooftops | Bangkok Markets\n--------------------------------------------",
+        "changes": [
+          "Add 'teaser' and 'photo_count' fields to each essay's front matter or custom field",
+          "Write one-sentence teasers for the top 30 essays first, then backfill the rest",
+          "Render the teaser, photo count and year on each index card",
+          "Add 3-5 theme tags (trains, markets, street, night, portraits) alongside country and show them as filter chips on the index",
+          "Add a 'Next essay' link plus 2-3 related essays (same theme or country) at the end of each essay",
+          "Label each post Photo Essay or Field Note so the split in the nav has data behind it"
+        ],
+        "files": [
+          "single-essay template",
+          "archive/index grid template",
+          "essay content front matter",
+          "main.css"
+        ],
+        "addresses": [
+          "ux-no-engagement-hooks",
+          "Kathmandu & Beyond – Photo Essays",
+          "Thomas Fitzgerald Photography – The PhotoJournal",
+          "The Wandering Folio"
+        ]
+      },
+      {
+        "id": "footer-rights-follow-contact",
+        "title": "Add a footer with author, rights, licensing contact and a labeled follow option",
+        "why": "The visible shell has no author name, copyright, or way to ask about using images, so the site reads as orphaned and invites reuse without credit. A footer with a mailto and follow links works with no backend.",
+        "impact": "medium",
+        "effort": "s",
+        "sketch": "+--------------------------------------------------+\n| Another Backpack                                 |\n| Photographs & field notes by Brian Gooding,      |\n| 2007-2015.                                       |\n|                                                  |\n| (c) 2007-2015 Brian Gooding. All rights reserved |\n| Licensing or prints? Email hello@...  [Request]  |\n|                                                  |\n| Follow: [RSS feed] [Newsletter ->] [Current work]|\n| Best Of | About | Contact | Years                |\n+--------------------------------------------------+",
+        "changes": [
+          "Add a site-wide footer with author name, '© 2007–2015 Brian Gooding' and a one-line usage policy (credit and link back; ask before commercial use)",
+          "Add a 'Licensing or prints?' mailto link with a prefilled subject and the essay URL",
+          "Label the RSS link as 'RSS feed' and add <link rel=alternate> in <head>",
+          "Link 'Newsletter' to the existing signup on briangooding.com, with no new backend",
+          "Add a short end-of-essay CTA: 'Enjoyed this? Follow new work' and 'Ask about a print'",
+          "Optional: add a minimal manifest.webmanifest, a low-priority extra"
+        ],
+        "files": [
+          "footer partial",
+          "single-essay template",
+          "main.css",
+          "manifest.webmanifest"
+        ],
+        "addresses": [
+          "ux-trust-no-author-rights",
+          "ux-no-engagement-hooks",
+          "no-manifest",
+          "Fabien Astre",
+          "Pics of Asia (Photography Blog)"
+        ]
+      }
+    ]
+  }
+]

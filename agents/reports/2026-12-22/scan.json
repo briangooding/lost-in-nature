@@ -1,0 +1,582 @@
+[
+  {
+    "site": "lost-in-nature",
+    "name": "Lost in Nature",
+    "url": "https://briangooding.github.io/lost-in-nature/",
+    "scannedAt": "2026-12-22T11:27:29.249Z",
+    "pages": [
+      {
+        "url": "https://briangooding.github.io/lost-in-nature/",
+        "status": 200,
+        "ms": 207,
+        "bytes": 18484
+      }
+    ],
+    "findings": [
+      {
+        "id": "no-open-graph",
+        "severity": "low",
+        "area": "seo",
+        "title": "Incomplete Open Graph tags",
+        "detail": "Shared links will have no preview card.",
+        "page": "https://briangooding.github.io/lost-in-nature/"
+      },
+      {
+        "id": "no-canonical",
+        "severity": "low",
+        "area": "seo",
+        "title": "No canonical link",
+        "detail": "",
+        "page": "https://briangooding.github.io/lost-in-nature/"
+      },
+      {
+        "id": "input-no-label",
+        "severity": "medium",
+        "area": "accessibility",
+        "title": "1 form field(s) with no label",
+        "detail": "Add <label for> or aria-label.",
+        "page": "https://briangooding.github.io/lost-in-nature/"
+      },
+      {
+        "id": "broken-links",
+        "severity": "high",
+        "area": "availability",
+        "title": "1 broken link(s)/resource(s)",
+        "detail": "https://www.gbif.org/ → 403",
+        "page": "https://briangooding.github.io/lost-in-nature/"
+      },
+      {
+        "id": "ux-no-safety-disclaimer-above-fold",
+        "severity": "high",
+        "area": "trust",
+        "title": "No visible foraging safety or accuracy disclaimer on first screen",
+        "detail": "The app tells people what to eat, drink and use as medicine, yet the first page shows no warning. Nothing says results are sightings-based, may be misidentified, need expert verification, or that water must be treated. A short, persistent notice with a first-run acknowledgement, plus a link to full guidance, would lower real-world harm and legal exposure. It would also build credibility with serious foragers. The 'Lower-risk only' filter is vague, and 'Best bet' sorting implies a recommendation with no stated criteria.",
+        "page": "https://briangooding.github.io/lost-in-nature/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-unclear-first-run-flow",
+        "severity": "high",
+        "area": "ux",
+        "title": "Search area controls are cluttered, and the order of steps is confusing",
+        "detail": "The scan row puts a radius select, 'Choose what to find', a long hint sentence and a disabled 'Scan area' button on one line. A new user cannot tell what comes first. 'Choose what to find' duplicates the legend checkboxes and the tabs, so its purpose is unclear. The disabled primary button gives no explanation. Replace this with a simple 1-2-3 flow: pick a place, choose categories, scan. Add a clear empty state in the results panel, and make 'Scan area' the obvious primary action once a location is set.",
+        "page": "https://briangooding.github.io/lost-in-nature/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-offline-value-not-surfaced-before-need",
+        "severity": "high",
+        "area": "content",
+        "title": "Offline capability is hidden in a tab and a button, though it is the core promise",
+        "detail": "The audience often has no signal, but the page does not say 'save before you go' or explain the install/PWA step. The 'Save for offline' button only appears after a scan. 'Offline' is the last tab and has no explanation. Add a short onboarding banner covering the order: scan, save, add to home screen. Show storage size estimates early, and confirm when an area is ready offline. Make the 'Online' status pill more informative, for example 'Offline – 2 saved areas available'.",
+        "page": "https://briangooding.github.io/lost-in-nature/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-mobile-layout-density",
+        "severity": "high",
+        "area": "mobile",
+        "title": "Header, locator, map and panel stack leaves little room for results on a phone",
+        "detail": "The topbar, unit toggle, theme toggle, search form (input, Find, My location), scan row, coordinate rows and floating legend all compete with the map before any results appear. The legend overlays the map and, expanded by default, covers much of a small screen. The six-tab bar with emoji and counts probably needs horizontal scrolling. Collapse the legend by default on narrow screens. Make the locator a compact sticky bar. Consider a bottom sheet for results over a full-height map, and move the units and theme toggles into a menu. Make sure tap targets are at least 44px, especially the small Copy/Share buttons.",
+        "page": "https://briangooding.github.io/lost-in-nature/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-land-access-legal-clarity",
+        "severity": "medium",
+        "area": "trust",
+        "title": "Public/private land badges lack explanation, source and a legality caveat",
+        "detail": "'Public', 'Restricted' and 'Unmapped (assume private)' are useful, but the page does not say where the data comes from, how current it is, or that public land does not mean foraging is allowed. National parks, for example, often ban collecting. Add a tooltip or info link covering the data source and date, local rules, and a 'check regulations' reminder. Label the 'Public land only' filter more precisely, for example 'Publicly accessible land'.",
+        "page": "https://briangooding.github.io/lost-in-nature/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-tab-categories-confusing",
+        "severity": "medium",
+        "area": "ux",
+        "title": "Category labels and filters are inconsistent across the legend, tabs and filters",
+        "detail": "The legend says 'Medicinal plants & fungi' and 'Drinking water'. The tabs say 'Medicinal' and 'Water'. Medicinal comes last in the tabs but fourth in the legend, which breaks the mental model. The 'Water' label may overpromise safety, since the description says 'likely drinking water'. The legend checkboxes and tabs both filter, and their relationship is not clear. Unify the names and order, and use 'Likely water source – treat before drinking'.",
+        "page": "https://briangooding.github.io/lost-in-nature/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-toolbar-hidden-until-results",
+        "severity": "medium",
+        "area": "ux",
+        "title": "Results controls have unclear labels and appear only after scanning",
+        "detail": "The sort options 'Best bet' and 'Most sightings' do not say what they mean, and 'Lower-risk only' does not say what risk it refers to (toxic lookalikes? rarity?). The toolbar also holds two checkboxes and two inputs on a narrow screen. Add short help text or an info popover. Show the active filters as chips. Add a count line such as '23 of 41 shown' so users know when filters are hiding results.",
+        "page": "https://briangooding.github.io/lost-in-nature/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-coordinate-tools-prominence",
+        "severity": "low",
+        "area": "content",
+        "title": "The coordinate rows add visual noise and use jargon",
+        "detail": "The decimal and DMS coordinates, the accuracy figure and the Copy and Share buttons are all shown inline above the map. They suit survivalists, but for most users they push content down. Collapse them into a single 'Coordinates' disclosure or a map popup. Explain 'Search centre' versus 'You', and add a plain-language GPS accuracy hint such as 'Within ~15 m'.",
+        "page": "https://briangooding.github.io/lost-in-nature/",
+        "source": "llm"
+      }
+    ]
+  },
+  {
+    "site": "quiet-water-finder",
+    "name": "Quiet Water Finder",
+    "url": "https://briangooding.github.io/quiet-water-finder/",
+    "scannedAt": "2026-12-22T11:27:44.324Z",
+    "pages": [
+      {
+        "url": "https://briangooding.github.io/quiet-water-finder/",
+        "status": 200,
+        "ms": 58,
+        "bytes": 43000
+      }
+    ],
+    "findings": [
+      {
+        "id": "no-meta-description",
+        "severity": "medium",
+        "area": "seo",
+        "title": "Missing meta description",
+        "detail": "Search results and link previews will show arbitrary text.",
+        "page": "https://briangooding.github.io/quiet-water-finder/"
+      },
+      {
+        "id": "no-open-graph",
+        "severity": "low",
+        "area": "seo",
+        "title": "Incomplete Open Graph tags",
+        "detail": "Shared links will have no preview card.",
+        "page": "https://briangooding.github.io/quiet-water-finder/"
+      },
+      {
+        "id": "no-theme-color",
+        "severity": "low",
+        "area": "mobile",
+        "title": "No theme-color meta tag",
+        "detail": "",
+        "page": "https://briangooding.github.io/quiet-water-finder/"
+      },
+      {
+        "id": "no-canonical",
+        "severity": "low",
+        "area": "seo",
+        "title": "No canonical link",
+        "detail": "",
+        "page": "https://briangooding.github.io/quiet-water-finder/"
+      },
+      {
+        "id": "no-manifest",
+        "severity": "low",
+        "area": "pwa",
+        "title": "No web app manifest linked",
+        "detail": "Not installable to a home screen.",
+        "page": "https://briangooding.github.io/quiet-water-finder/"
+      },
+      {
+        "id": "broken-links",
+        "severity": "high",
+        "area": "availability",
+        "title": "3 broken link(s)/resource(s)",
+        "detail": "https://briangooding.github.io/quiet-water-finder/$%7Besc(o.url)%7D → 404\nhttps://fonts.googleapis.com/ → 404\nhttps://www.inaturalist.org/observations?lat=${s.lat.toFixed(5)}&lng=${s.lng.toFixed(5)}&radius=1&taxon_ids=${BUG_TAXA} → 403",
+        "page": "https://briangooding.github.io/quiet-water-finder/"
+      },
+      {
+        "id": "ux-no-first-search-guidance",
+        "severity": "high",
+        "area": "ux",
+        "title": "Empty state doesn't get users to a first result quickly",
+        "detail": "The sidebar opens with a long 'How it works' data-source explanation and nothing is shown until the user searches. There are no example places, no auto-run for a sample region, and no one-tap 'Try Hudson Valley, NY' link. Photographers want to see a payoff in seconds. Lead with a short value line and example searches, and move the PAD-US/NHD/OSM/iNaturalist provenance into a collapsible 'Methodology' section.",
+        "page": "https://briangooding.github.io/quiet-water-finder/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-score-opaque-and-counterintuitive",
+        "severity": "high",
+        "area": "content",
+        "title": "'Hidden score' ranks by obscurity, not by insect-photography quality",
+        "detail": "The score rewards unnamed water, distance from parking and few iNaturalist records. These measure 'unvisited', not 'good for dragonflies, damselflies or mayflies'. Remote and unrecorded sites may be inaccessible, unproductive or unsafe. The ranking is only loosely tied to the stated purpose. Split the score into separate 'quietness' and 'insect potential' signals (habitat type, still or slow water, vegetated margins, nearby odonate records). Add a plain-language tooltip per spot. Make the 'why' list prominent.",
+        "page": "https://briangooding.github.io/quiet-water-finder/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-trust-data-limits-and-access",
+        "severity": "high",
+        "area": "trust",
+        "title": "No visible caveats on access legality, data accuracy or safety",
+        "detail": "The tool sends people to remote land based on federal datasets that often have wrong access flags, seasonal closures, private inholdings and unmapped fences. 'Open access only' is a filter without any explanation of what it means. Add a short disclaimer near each spot's detail ('verify access with the managing agency'), show the managing agency and access designation, and add a data-date or last-updated note. Also add an About/credits link with contact details so the tool feels accountable.",
+        "page": "https://briangooding.github.io/quiet-water-finder/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-mobile-controls-crowd-map",
+        "severity": "medium",
+        "area": "mobile",
+        "title": "Phone layout stacks a dense control panel under a 52vh map, with no way to move between them",
+        "detail": "The map takes 52vh and the sidebar sits below it. After a search the user must scroll past the header, filters and intro to reach results. Tapping a map pin gives no cue to scroll to the detail, and the page scrolls against the map, which makes pan gestures conflict. Consider a bottom sheet with snap points, a sticky 'List / Map' toggle, and a compact collapsible filter bar. Make the filter chips and the 'Search map center' button at least 44px tall for touch.",
+        "page": "https://briangooding.github.io/quiet-water-finder/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-search-flow-clunky",
+        "severity": "medium",
+        "area": "ux",
+        "title": "Two parallel search methods and an unclear radius flow",
+        "detail": "The user picks between typed place, 'Near me', and 'click map then Search map center'. The last one is buried in a small meta line with an inline button. Changing the radius or a filter doesn't say whether it re-runs the search. '15 miles (slow)' warns of slowness without any progress indication. Make 'Search this area' a floating button on the map, re-run automatically on filter changes (client-side where possible), and show progress or an estimated time for large queries.",
+        "page": "https://briangooding.github.io/quiet-water-finder/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-results-lack-photo-relevant-info",
+        "severity": "medium",
+        "area": "content",
+        "title": "Spot cards lack the details a photographer needs to decide",
+        "detail": "Cards show a score and tags but not distance from the search point, walking distance from parking, acreage, the species or taxa already seen, or best season. Show distance and drive/walk time, and recent iNaturalist taxa such as 'Odonata: 3 records'. Add a 'Directions' deep link to Google/Apple Maps and a satellite-imagery toggle on the map, so users can judge the shoreline vegetation before driving.",
+        "page": "https://briangooding.github.io/quiet-water-finder/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-engagement-no-save-or-share",
+        "severity": "medium",
+        "area": "ux",
+        "title": "No way to save, share or return to findings",
+        "detail": "Results vanish on reload and there are no shareable URLs for a search or a selected spot. Field planning usually happens at home and the visit happens later, often with poor signal. Add URL-encoded state (place, radius, filters, selected spot), a 'Save spot' list in localStorage, and GPX/KML or CSV export of the list for offline navigation apps.",
+        "page": "https://briangooding.github.io/quiet-water-finder/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-accessibility-map-list-and-color",
+        "severity": "low",
+        "area": "accessibility",
+        "title": "Meaning carried by color and the map; chip and tag contrast unverified",
+        "detail": "Tag types (water, land, hot, warn) are distinguished only by text color, at 0.7rem mono on a chip background. This may fail contrast and gives color-blind users no differentiation. The filter chips are small. The spot list items are clickable `.spot` elements, so confirm they are keyboard-focusable with Enter/Space support and have an aria-selected or aria-current state. The status region should announce result counts and errors. Add text or icon prefixes to tags and check contrast ratios in both themes.",
+        "page": "https://briangooding.github.io/quiet-water-finder/",
+        "source": "llm"
+      }
+    ]
+  },
+  {
+    "site": "briangooding-com",
+    "name": "Brian Gooding",
+    "url": "https://briangooding.com/",
+    "scannedAt": "2026-12-22T11:28:10.176Z",
+    "pages": [
+      {
+        "url": "https://briangooding.com/",
+        "status": 200,
+        "ms": 2048,
+        "bytes": 94270
+      },
+      {
+        "url": "https://briangooding.com/statement/",
+        "status": 200,
+        "ms": 7524,
+        "bytes": 59810
+      },
+      {
+        "url": "https://briangooding.com/blog/",
+        "status": 200,
+        "ms": 306,
+        "bytes": 56305
+      }
+    ],
+    "findings": [
+      {
+        "id": "title-length",
+        "severity": "low",
+        "area": "seo",
+        "title": "Title is 75 characters",
+        "detail": "\"Brian Gooding – ambient cinematic composer and photographer, music for film\" — aim for 15–65.",
+        "page": "https://briangooding.com/"
+      },
+      {
+        "id": "no-theme-color",
+        "severity": "low",
+        "area": "mobile",
+        "title": "No theme-color meta tag",
+        "detail": "",
+        "page": "https://briangooding.com/"
+      },
+      {
+        "id": "no-manifest",
+        "severity": "low",
+        "area": "pwa",
+        "title": "No web app manifest linked",
+        "detail": "Not installable to a home screen.",
+        "page": "https://briangooding.com/"
+      },
+      {
+        "id": "many-external-scripts",
+        "severity": "low",
+        "area": "performance",
+        "title": "5 third-party scripts",
+        "detail": "Each is a speed, privacy and offline risk.",
+        "page": "https://briangooding.com/"
+      },
+      {
+        "id": "broken-links",
+        "severity": "high",
+        "area": "availability",
+        "title": "5 broken link(s)/resource(s)",
+        "detail": "https://fonts.gstatic.com/ → 404\nhttps://fonts.googleapis.com/ → 404\nhttps://briangooding.com/wp-content/themes/afterimage/assets/icons/favicon.svg?v=5 → 404\nhttps://briangooding.com/wp-content/themes/afterimage/assets/icons/favicon-32.png?v=5 → 404\nhttps://briangooding.com/wp-content/themes/afterimage/assets/icons/apple-touch-icon.png?v=5 → 404",
+        "page": "https://briangooding.com/"
+      },
+      {
+        "id": "slow-response",
+        "severity": "medium",
+        "area": "performance",
+        "title": "Slow first response (7524 ms)",
+        "detail": "Server took over 3 s to deliver the HTML.",
+        "page": "https://briangooding.com/statement/"
+      },
+      {
+        "id": "no-theme-color",
+        "severity": "low",
+        "area": "mobile",
+        "title": "No theme-color meta tag",
+        "detail": "",
+        "page": "https://briangooding.com/statement/"
+      },
+      {
+        "id": "no-manifest",
+        "severity": "low",
+        "area": "pwa",
+        "title": "No web app manifest linked",
+        "detail": "Not installable to a home screen.",
+        "page": "https://briangooding.com/statement/"
+      },
+      {
+        "id": "many-external-scripts",
+        "severity": "low",
+        "area": "performance",
+        "title": "5 third-party scripts",
+        "detail": "Each is a speed, privacy and offline risk.",
+        "page": "https://briangooding.com/statement/"
+      },
+      {
+        "id": "broken-links",
+        "severity": "high",
+        "area": "availability",
+        "title": "5 broken link(s)/resource(s)",
+        "detail": "https://fonts.gstatic.com/ → 404\nhttps://fonts.googleapis.com/ → 404\nhttps://briangooding.com/wp-content/themes/afterimage/assets/icons/favicon.svg?v=5 → 404\nhttps://briangooding.com/wp-content/themes/afterimage/assets/icons/favicon-32.png?v=5 → 404\nhttps://briangooding.com/wp-content/themes/afterimage/assets/icons/apple-touch-icon.png?v=5 → 404",
+        "page": "https://briangooding.com/statement/"
+      },
+      {
+        "id": "short-meta-description",
+        "severity": "low",
+        "area": "seo",
+        "title": "Meta description is very short",
+        "detail": "",
+        "page": "https://briangooding.com/blog/"
+      },
+      {
+        "id": "no-theme-color",
+        "severity": "low",
+        "area": "mobile",
+        "title": "No theme-color meta tag",
+        "detail": "",
+        "page": "https://briangooding.com/blog/"
+      },
+      {
+        "id": "no-manifest",
+        "severity": "low",
+        "area": "pwa",
+        "title": "No web app manifest linked",
+        "detail": "Not installable to a home screen.",
+        "page": "https://briangooding.com/blog/"
+      },
+      {
+        "id": "many-external-scripts",
+        "severity": "low",
+        "area": "performance",
+        "title": "6 third-party scripts",
+        "detail": "Each is a speed, privacy and offline risk.",
+        "page": "https://briangooding.com/blog/"
+      },
+      {
+        "id": "broken-links",
+        "severity": "high",
+        "area": "availability",
+        "title": "5 broken link(s)/resource(s)",
+        "detail": "https://fonts.gstatic.com/ → 404\nhttps://fonts.googleapis.com/ → 404\nhttps://briangooding.com/wp-content/themes/afterimage/assets/icons/apple-touch-icon.png?v=5 → 404\nhttps://briangooding.com/wp-content/themes/afterimage/assets/icons/favicon.svg?v=5 → 404\nhttps://briangooding.com/wp-content/themes/afterimage/assets/icons/favicon-32.png?v=5 → 404",
+        "page": "https://briangooding.com/blog/"
+      },
+      {
+        "id": "ux-no-licensing-pathway",
+        "severity": "high",
+        "area": "ux",
+        "title": "No clear licensing or commissioning route for film/documentary makers",
+        "detail": "The primary buyer audience (filmmakers, supervisors, game devs) needs an obvious 'License music' or 'Work with me' call to action. The excerpt shows only social and streaming links (Patreon, Instagram, YouTube). Add a persistent header CTA leading to a licensing page covering terms, usage types, typical pricing or a quote process, stems and cue availability, and a contact form with project-brief fields. Without it, high-value enquiries leak to Patreon or YouTube, or are lost.",
+        "page": "https://briangooding.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-competing-audiences-and-ctas",
+        "severity": "high",
+        "area": "content",
+        "title": "Three audiences compete with no segmented entry points",
+        "detail": "Licensors, photo buyers and Patreon fans all land on one page with equal-weight links. Add a short hero statement of what he does and for whom, then three labelled paths ('Music for picture', 'Photography & prints', 'Support on Patreon'). Make one primary CTA per audience and demote the rest, so visitors self-identify within seconds and the Patreon ask doesn't crowd out the licensing ask.",
+        "page": "https://briangooding.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-no-sample-reel-or-playable-proof",
+        "severity": "high",
+        "area": "conversion",
+        "title": "No evident quick-listen reel or credited work as proof",
+        "detail": "Composers are judged by ear in the first 30 seconds. Offer an embedded 'Listen now' player or a 2–3 minute showreel above the fold, with tracks tagged by mood, tempo and use (tension, wonder, nature doc). Pair this with credits, films or games that used the music, and testimonials. Relying on outbound YouTube and streaming links sends visitors off-site and breaks the image-and-sound pairing that makes this portfolio distinctive.",
+        "page": "https://briangooding.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-no-about-or-contact-trust-signals",
+        "severity": "medium",
+        "area": "trust",
+        "title": "Weak identity and credibility signals",
+        "detail": "The structured data lists a Person but nothing visible in the excerpt establishes who Brian is, where he is based, his credits, gear or awards, or how to reach him directly. Add a short bio with a photo, a visible email or contact form, and a response-time note. Also state image and music usage rights and copyright, such as a PRO affiliation or a clear licence statement, to reassure professional buyers.",
+        "page": "https://briangooding.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-photo-buying-unclear",
+        "severity": "medium",
+        "area": "conversion",
+        "title": "No path to buy, license or enquire about photography",
+        "detail": "Photography buyers have no obvious print shop, licensing inquiry or 'request this image' link attached to individual images or projects. Add per-image or per-project enquiry buttons and a short note on available formats (prints, editorial, commercial licence). Otherwise strong images generate admiration but no revenue.",
+        "page": "https://briangooding.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-mobile-image-sound-pairing",
+        "severity": "medium",
+        "area": "mobile",
+        "title": "Image-and-sound pairings risk being heavy and awkward on mobile",
+        "detail": "Pairing large images with audio on phones means big downloads, autoplay restrictions and small tap targets for play controls. Use explicit tap-to-play with 44px+ controls, lazy-load images, use responsive srcset sizes (the og:image is an 800px file), and keep a persistent mini-player so audio continues while browsing. Test on cellular connections, as the slow response already worsens this.",
+        "page": "https://briangooding.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-theme-toggle-and-flash-state",
+        "severity": "low",
+        "area": "ux",
+        "title": "Light/dark theme toggle is hidden logic with no visible control or sensible default",
+        "detail": "A localStorage script applies a light theme, but only if previously set; there's no evidence of a visible toggle or system preference support via prefers-color-scheme. For a cinematic, dark-leaning portfolio, default to dark but respect the OS setting, and make the toggle visible and labelled. Verify image contrast and text legibility in both modes.",
+        "page": "https://briangooding.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-social-share-preview-single-image",
+        "severity": "low",
+        "area": "content",
+        "title": "Share preview is one generic image with a duplicated title/description and no alt context",
+        "detail": "The og:image is a single 800px photo, below the recommended 1200×630 for large cards, and og tags simply repeat the title and meta description. Create a purpose-made share card showing his name, 'ambient cinematic composer' and a sample image. Add og:image dimensions and alt text so links shared by collaborators and Patreon supporters look professional.",
+        "page": "https://briangooding.com/",
+        "source": "llm"
+      }
+    ]
+  },
+  {
+    "site": "another-backpack",
+    "name": "Another Backpack",
+    "url": "https://anotherbackpack.com/",
+    "scannedAt": "2026-12-22T11:28:26.367Z",
+    "pages": [
+      {
+        "url": "https://anotherbackpack.com/",
+        "status": 200,
+        "ms": 1550,
+        "bytes": 22059
+      }
+    ],
+    "findings": [
+      {
+        "id": "title-length",
+        "severity": "low",
+        "area": "seo",
+        "title": "Title is 87 characters",
+        "detail": "\"another backpack &#8211; Travel photography from Asia, South America, Europe and the US\" — aim for 15–65.",
+        "page": "https://anotherbackpack.com/"
+      },
+      {
+        "id": "no-manifest",
+        "severity": "low",
+        "area": "pwa",
+        "title": "No web app manifest linked",
+        "detail": "Not installable to a home screen.",
+        "page": "https://anotherbackpack.com/"
+      },
+      {
+        "id": "ux-og-title-wrong-on-home",
+        "severity": "high",
+        "area": "content",
+        "title": "Social share metadata is broken or meaningless on the homepage",
+        "detail": "og:title is the template name \"galleries\" and twitter:title is a zero-width space, so shares on Facebook, X, Slack or iMessage show a blank or odd headline. Set og:title and twitter:title to the site name plus a short hook. Also add og:image:alt. The 800px og:image is a random Salinas shot, so use a curated 1200x630 hero that signals what the site is.",
+        "page": "https://anotherbackpack.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-no-archive-framing",
+        "severity": "high",
+        "area": "content",
+        "title": "Homepage excerpt gives no explanation that this is a finished 2007–2015 archive",
+        "detail": "The description lists regions but never says who made this, that it is archival, or what a visitor will find (photo essays, field notes). Newcomers, including those arriving from briangooding.com, can't tell whether the site is active or where to start. Add a short intro with the author, the date range, '14 countries / 4 continents', and a clear state such as 'Archive, no longer updated'. Also add 3–5 featured essays as entry points.",
+        "page": "https://anotherbackpack.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-nav-geography-only",
+        "severity": "medium",
+        "area": "ux",
+        "title": "Navigation is only a country/continent taxonomy with no editorial entry points",
+        "detail": "The menu is 'country_tax_menu' (Asia > China, Hong Kong...) and nothing else is visible. There is no About, Best Of, Field Notes vs Photo Essays split, Year browse, or Contact. Visitors who don't know where a place is, or who want the best work, have no path. Add About, Featured, Field Notes, Search and Contact items. Also note that Hong Kong and Macau sit under Asia alongside China, so label the grouping as regions or places for clarity.",
+        "page": "https://anotherbackpack.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-no-cross-site-bridge",
+        "severity": "medium",
+        "area": "conversion",
+        "title": "No visible link or context for visitors coming from briangooding.com",
+        "detail": "A known referral audience gets no 'Part of Brian Gooding's work' acknowledgment or return link in what's visible. Add a clear bridge in the header or footer, including a link to current work, a newsletter or contact option, and a note about the relationship between the sites. This helps with engagement and trust.",
+        "page": "https://anotherbackpack.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-no-engagement-hooks",
+        "severity": "medium",
+        "area": "conversion",
+        "title": "No subscribe, follow or next-step prompts",
+        "detail": "Only an RSS link is present, and it is not labeled. For an archive, the goal should be to keep readers moving and bring them back: add 'Next/related essay' links, an email or follow option, a print or licensing inquiry link, and a visible search field, since the schema declares SearchAction but the header doesn't show a search UI.",
+        "page": "https://anotherbackpack.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-trust-no-author-rights",
+        "severity": "medium",
+        "area": "trust",
+        "title": "No author identity, copyright or usage terms in the visible shell",
+        "detail": "Photography sites benefit from visible attribution: author name, '© 2007–2015', how to license or request images, and a contact path. Without this, the site feels anonymous and orphaned, and image reuse questions have nowhere to go. The structured data also only has WebSite, so adding a Person or Organization entity would help.",
+        "page": "https://anotherbackpack.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-mobile-menu-depth",
+        "severity": "medium",
+        "area": "mobile",
+        "title": "Nested country menu risks being hard to use on mobile",
+        "detail": "The nav hides behind a hamburger and contains parent items with submenus (Asia has 8 children, with more regions presumably). On touch screens, check that the parent link and the expand action are separate, tap targets are at least 44px, and the menu doesn't become a long scroll. Consider a visual 'Browse by place' grid on the homepage instead of relying on the drawer.",
+        "page": "https://anotherbackpack.com/",
+        "source": "llm"
+      },
+      {
+        "id": "ux-theme-default-dark-flash",
+        "severity": "low",
+        "area": "ux",
+        "title": "Dark default may not suit photo review and the theme preference is a hidden icon-only control",
+        "detail": "The site defaults to dark (data-nt-scheme=dark) and the toggle is an unlabeled icon. Dark suits photography, but the control has no visible text, and the OS preference is only honored if the scheme is 'auto'. Consider defaulting to auto and testing image contrast and caption legibility in both modes, particularly the accent #3fead0 on light backgrounds.",
+        "page": "https://anotherbackpack.com/",
+        "source": "llm"
+      }
+    ]
+  }
+]
