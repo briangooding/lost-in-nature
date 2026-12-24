@@ -157,8 +157,9 @@
   const fmtDec = (c) => `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`;
   function fmtDms(c) {
     const part = (v, pos, neg) => {
-      let a = Math.round(Math.abs(v) * 36000) / 36000; // round to 0.1″ first so 59.96″ never shows as 60.0″
-      const d = Math.floor(a), m = Math.floor((a - d) * 60), sec = ((a - d) * 3600 - m * 60).toFixed(1);
+      // Work in whole tenths of a second so floating-point error can never show 60.0″ (e.g. 122.3 → 122°18′00.0″).
+      const t = Math.round(Math.abs(v) * 36000);
+      const d = Math.floor(t / 36000), m = Math.floor((t % 36000) / 600), sec = ((t % 600) / 10).toFixed(1);
       return `${d}°${String(m).padStart(2, "0")}′${sec.padStart(4, "0")}″${v >= 0 ? pos : neg}`;
     };
     return `${part(c.lat, "N", "S")} ${part(c.lng, "E", "W")}`;
@@ -171,10 +172,13 @@
     if (name) u.searchParams.set("name", name.slice(0, 60));
     return u.toString();
   }
+  // Added to anything shared, so the safety note travels with the location.
+  const SHARE_SAFETY = "Safety: sightings are not proof. Verify before eating anything, treat all wild water, and check local rules (public land can still ban foraging).";
   function coordText(c, label) {
     const lines = [`${label}: ${fmtDec(c)}`, fmtDms(c)];
     if (c.acc) lines.push(`GPS accuracy ±${Math.round(c.acc)} m`);
     lines.push(`Map: https://www.openstreetmap.org/?mlat=${c.lat.toFixed(5)}&mlon=${c.lng.toFixed(5)}#map=16/${c.lat.toFixed(5)}/${c.lng.toFixed(5)}`);
+    lines.push("", SHARE_SAFETY);
     return lines.join("\n");
   }
   async function copyText(text, done = "Copied") {
@@ -1115,6 +1119,8 @@
       $("#saveBtn").textContent = a.saved ? "↻ Refresh offline copy" : "⬇ Save for offline";
       $("#saveBtn").disabled = !navigator.onLine || !!L8; // save once everything has arrived
     }
+    // The safety note stays on top of a saved (offline) area, where nobody sees the banner or terms again.
+    $("#areaSafety").hidden = !(a && (a.saved || !navigator.onLine)) || state.tab === "offline";
     $("#toolbar").hidden = !a || state.tab === "offline";
     $("#safeOnly").closest("label").hidden = state.tab === "water";
 
@@ -1310,6 +1316,7 @@
     el.innerHTML = `
       <div class="callout info">To use the app with no signal: scan an area while online, press <b>Save for offline</b>, then open the app
         from your home screen (browser menu → <i>Add to Home Screen</i> / <i>Install app</i>). Saved areas open with no connection, and GPS keeps working.</div>
+      <div class="callout warn" role="note"><strong>⚠ Safety:</strong> saved sightings are not proof and may be out of date. Verify with an expert before eating anything, treat all wild water, and check local rules: public land can still ban foraging.</div>
       ${areas.length ? areas.map((a) => `
         <article class="card"><div class="area-item">
           <div class="info"><strong>${esc(a.name)}</strong>
