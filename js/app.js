@@ -260,7 +260,8 @@
   const landBadge = (l) => `<span class="badge land-${l.cls}" title="${esc(landTitle(l))}">${LAND[l.cls].short} land${
     l.verified ? " ✓" : l.conflict ? " · sources disagree" : l.agree ? " · 2 sources" : ""}</span>`;
   const landTitle = (l) => (l.poly ? [l.poly.label, l.poly.name, l.poly.owner].filter(Boolean).join(" · ") : "No public land mapped here: treat as private and ask permission")
-    + (l.verified ? " (checked live)" : l.conflict ? " (sources disagree, so the more restrictive answer is shown)" : l.agree ? " (OpenStreetMap and PAD-US agree)" : "");
+    + (l.verified ? " (checked live)" : l.conflict ? " (sources disagree, so the more restrictive answer is shown)" : l.agree ? " (OpenStreetMap and PAD-US agree)" : "")
+    + ". Public land does not mean foraging is allowed: check local rules. Source: OpenStreetMap / PAD-US at scan time.";
 
   function drawLand() {
     landLayer.clearLayers();
@@ -1441,6 +1442,16 @@
     if (!state.area) openFindDialog();
     else if (!areaFind().length) openFindDialog();
   });
+  // Compact reminder under the header. "Got it" hides it for 30 days; "Details" reopens the full notes.
+  const BANNER_DAYS = 30;
+  const banner = $("#safetyBanner");
+  const bannerDismissedAt = () => { try { return Number(localStorage.getItem("lin-banner")) || 0; } catch { return 0; } };
+  banner.hidden = Date.now() - bannerDismissedAt() < BANNER_DAYS * 864e5;
+  $("#safetyBannerClose").addEventListener("click", () => {
+    try { localStorage.setItem("lin-banner", String(Date.now())); } catch { /* private mode: it just comes back next visit */ }
+    banner.hidden = true;
+  });
+  $("#safetyDetails").addEventListener("click", openTerms);
   $("#termsDecline").addEventListener("click", () => {
     const st = $("#termsStatus");
     st.hidden = false;

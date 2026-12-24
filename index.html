@@ -35,6 +35,14 @@
     </div>
   </header>
 
+  <div id="safetyBanner" class="safety-banner" role="note" hidden>
+    <span class="safety-text"><strong>⚠ Sightings are not proof.</strong> Verify with an expert before eating anything. Treat all wild water. Public land can still ban foraging.</span>
+    <span class="safety-actions">
+      <button type="button" id="safetyDetails" class="link-btn">Details</button>
+      <button type="button" id="safetyBannerClose" class="btn ghost">Got it</button>
+    </span>
+  </div>
+
   <section class="locator" aria-label="Choose an area">
     <form id="searchForm" class="search" autocomplete="off">
       <input id="searchInput" type="search" placeholder="Search a place, or enter lat, lng" aria-label="Place or coordinates">
@@ -98,6 +106,7 @@
               <span class="key"><i class="sw private"></i>Private</span>
               <span class="key"><i class="sw unmapped"></i>Unmapped (assume private)</span>
             </div>
+            <p class="legend-note">Land data: OpenStreetMap and, in the US, USGS PAD-US, read at scan time. Public land does not mean foraging is allowed: check local rules.</p>
           </div>
         </div>
       </div>

@@ -371,3 +371,12 @@ html, body { overflow-x: hidden; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 .legend label.not-searched { opacity: .6; }
+
+/* Safety reminder under the header */
+.safety-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 16px; background: var(--warn-bg); color: var(--warn); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.35; }
+.safety-banner[hidden] { display: none; }
+.safety-text { flex: 1 1 260px; }
+.safety-actions { display: flex; align-items: center; gap: 8px; }
+.safety-banner .btn { padding: 4px 12px; min-height: 32px; }
+.link-btn { background: none; border: 0; padding: 4px; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; min-height: 32px; }
+.legend-note { margin: 6px 0 0; font-size: 11px; line-height: 1.35; color: var(--muted, inherit); }
