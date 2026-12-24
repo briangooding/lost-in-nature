@@ -1,20 +1,20 @@
 {
   "scannerFocus": {
-    "lost-in-nature": "Name the exact broken URL (the designer believes it is the GBIF link) and the unlabeled form field, so fixes need no investigation.",
-    "quiet-water-finder": "List the 3 broken links/resources by URL and status code, and check the map and list for keyboard and contrast problems.",
-    "briangooding-com": "Identify each of the 5 broken assets by URL. Find what causes the 7.5s first response (server, third-party scripts or large media). Report the third-party script count consistently: this run says 5, earlier runs said 6.",
-    "another-backpack": "Verify the homepage og:title and og:description output, and measure the mobile nested menu."
+    "lost-in-nature": "Inspect the rendered DOM, not just the HTML excerpt, to find the unlabeled input and the broken URL. Name them, or say plainly that they can't be found.",
+    "quiet-water-finder": "List the broken link URLs with status codes. Measure the tag contrast ratios, and test keyboard operation of the list rows and map.",
+    "briangooding-com": "The 5 broken assets have been flagged for 6 runs without being named. Output URLs and status codes. Measure TTFB across several requests and use one fixed definition of third-party scripts.",
+    "another-backpack": "Capture the real mobile menu structure with a rendered check. Verify the og and twitter tags on the live homepage."
   },
   "competitorFocus": {
-    "lost-in-nature": "Look at how rivals present safety and ID disclaimers, and which ones offer season filters or offline journals.",
-    "quiet-water-finder": "No notes came back last run. Find 3-5 peers (photo-spot finders, quiet-water and paddling maps, wildlife-viewing locators) and compare how they explain scoring and show access caveats.",
-    "briangooding-com": "No notes came back last run. Look at how sound designers and composers license to film and documentary makers (reels, mood-tagged libraries, licensing pages) and at photographer-composer hybrids.",
-    "another-backpack": "Find examples of finished, dated travel archives that bridge to a main portfolio site, and how they frame the archive."
+    "lost-in-nature": "Check Falling Fruit and iNaturalist directly for offline behaviour and safety wording. Stop relying on third-party reviews.",
+    "quiet-water-finder": "Open the scoring and access pages of eBird, OpenBirding and a land-access photo-spot tool, and compare how each explains its ranking.",
+    "briangooding-com": "Audit 2-3 solo composer or photographer sites for licensing flow and quick-listen reels. Do site-by-site checks rather than search summaries.",
+    "another-backpack": "Re-check the five tracked peer URLs first, then look for examples of an 'archive complete' note with a portfolio bridge."
   },
   "designerFocus": {
-    "lost-in-nature": "Cut to two or three changes: the safety/land banner, then the guided 3-step scan with the offline prompt. Defer the toolbar and coordinate polish.",
-    "quiet-water-finder": "Rework the score so it favours photography quality rather than obscurity, and propose a one-tap first search.",
-    "briangooding-com": "Focus on the licensing page with a quick-listen reel and the three-path hero, and skip the theme toggle and share image details for now.",
-    "another-backpack": "Fix the share metadata first, then the archive intro and bridge to briangooding.com. Hold the nav and mobile menu changes."
+    "lost-in-nature": "Draft the safety banner copy and the 'Access' badge wording, then wire them into the guided scan proposal.",
+    "quiet-water-finder": "Spec the one-tap first search together with the photo-quality score rationale, and say which data inputs it needs.",
+    "briangooding-com": "Keep the three-path hero and the licensing page as one coherent design, and don't ship the reel until the first-response time is fixed.",
+    "another-backpack": "Combine the archive intro, bridge banner and About page into one change set with consistent placement on every page."
   }
 }

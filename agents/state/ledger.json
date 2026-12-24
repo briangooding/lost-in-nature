@@ -8,8 +8,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "lost-in-nature:no-canonical": {
@@ -21,8 +21,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "lost-in-nature:input-no-label": {
@@ -34,8 +34,8 @@
     "severity": "medium",
     "score": 6,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "lost-in-nature:broken-links": {
@@ -49,7 +49,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "lost-in-nature:ux-no-safety-disclaimer-above-fold": {
     "key": "lost-in-nature:ux-no-safety-disclaimer-above-fold",
@@ -62,7 +63,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "lost-in-nature:ux-unclear-first-run-flow": {
     "key": "lost-in-nature:ux-unclear-first-run-flow",
@@ -75,7 +77,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "lost-in-nature:ux-offline-value-not-surfaced-before-need": {
     "key": "lost-in-nature:ux-offline-value-not-surfaced-before-need",
@@ -88,19 +91,20 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "lost-in-nature:ux-mobile-layout-density": {
     "key": "lost-in-nature:ux-mobile-layout-density",
     "kind": "finding",
     "site": "lost-in-nature",
-    "title": "Header, locator, map and panel stack leaves little room for results on a phone",
-    "detail": "The topbar, unit toggle, theme toggle, search form (input, Find, My location), scan row, coordinate rows and floating legend all compete with the map before any results appear. The legend overlays the map and, expanded by default, covers much of a small screen. The six-tab bar with emoji and counts probably needs horizontal scrolling. Collapse the legend by default on narrow screens. Make the locator a compact sticky bar. Consider a bottom sheet for results over a full-height map, and move the units and theme toggles into a menu. Make sure tap targets are at least 44px, especially the small Copy/Share buttons.",
+    "title": "Six emoji tabs, the locator rows and the map legend are likely to crowd a phone screen",
+    "detail": "The tab bar has six long labels plus counts. The topbar holds status, a mi/km toggle and a theme button. The legend, expanded by default, overlays the map. On a small screen the map, the controls and the results compete for space. Collapse the legend by default on narrow screens. Make the tab bar horizontally scrollable with a visible edge cue, or move it to a bottom nav. Use a map/list toggle, so results and map are not stacked in a long scroll. Keep tap targets at 44px or larger, especially the small Copy and Share buttons.",
     "severity": "high",
     "score": 9,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "lost-in-nature:ux-land-access-legal-clarity": {
@@ -114,7 +118,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "lost-in-nature:ux-tab-categories-confusing": {
     "key": "lost-in-nature:ux-tab-categories-confusing",
@@ -127,7 +132,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "lost-in-nature:ux-toolbar-hidden-until-results": {
     "key": "lost-in-nature:ux-toolbar-hidden-until-results",
@@ -140,7 +146,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "lost-in-nature:ux-coordinate-tools-prominence": {
     "key": "lost-in-nature:ux-coordinate-tools-prominence",
@@ -153,7 +160,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "quiet-water-finder:no-meta-description": {
     "key": "quiet-water-finder:no-meta-description",
@@ -164,8 +172,8 @@
     "severity": "medium",
     "score": 6,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "quiet-water-finder:no-open-graph": {
@@ -177,8 +185,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "quiet-water-finder:no-theme-color": {
@@ -190,8 +198,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "quiet-water-finder:no-canonical": {
@@ -203,8 +211,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "quiet-water-finder:no-manifest": {
@@ -216,21 +224,21 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "quiet-water-finder:broken-links": {
     "key": "quiet-water-finder:broken-links",
     "kind": "finding",
     "site": "quiet-water-finder",
-    "title": "3 broken link(s)/resource(s)",
-    "detail": "https://briangooding.github.io/quiet-water-finder/$%7Besc(o.url)%7D → 404\nhttps://fonts.googleapis.com/ → 404\nhttps://www.inaturalist.org/observations?lat=${s.lat.toFixed(5)}&lng=${s.lng.toFixed(5)}&radius=1&taxon_ids=${BUG_TAXA} → 403",
+    "title": "1 broken link(s)/resource(s)",
+    "detail": "https://fonts.googleapis.com/ → 404",
     "severity": "high",
     "score": 9,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "quiet-water-finder:ux-no-first-search-guidance": {
@@ -244,7 +252,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "quiet-water-finder:ux-score-opaque-and-counterintuitive": {
     "key": "quiet-water-finder:ux-score-opaque-and-counterintuitive",
@@ -257,7 +266,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "quiet-water-finder:ux-trust-data-limits-and-access": {
     "key": "quiet-water-finder:ux-trust-data-limits-and-access",
@@ -270,7 +280,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "quiet-water-finder:ux-mobile-controls-crowd-map": {
     "key": "quiet-water-finder:ux-mobile-controls-crowd-map",
@@ -283,7 +294,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "quiet-water-finder:ux-search-flow-clunky": {
     "key": "quiet-water-finder:ux-search-flow-clunky",
@@ -296,7 +308,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "quiet-water-finder:ux-results-lack-photo-relevant-info": {
     "key": "quiet-water-finder:ux-results-lack-photo-relevant-info",
@@ -309,7 +322,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "quiet-water-finder:ux-engagement-no-save-or-share": {
     "key": "quiet-water-finder:ux-engagement-no-save-or-share",
@@ -322,7 +336,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "quiet-water-finder:ux-accessibility-map-list-and-color": {
     "key": "quiet-water-finder:ux-accessibility-map-list-and-color",
@@ -335,7 +350,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "briangooding-com:title-length": {
     "key": "briangooding-com:title-length",
@@ -346,8 +362,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "briangooding-com:no-theme-color": {
@@ -359,8 +375,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 3,
+    "lastSeen": "2026-12-24",
+    "runs": 6,
     "status": "open"
   },
   "briangooding-com:no-manifest": {
@@ -372,8 +388,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 3,
+    "lastSeen": "2026-12-24",
+    "runs": 6,
     "status": "open"
   },
   "briangooding-com:many-external-scripts": {
@@ -385,8 +401,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 3,
+    "lastSeen": "2026-12-24",
+    "runs": 6,
     "status": "open"
   },
   "briangooding-com:broken-links": {
@@ -398,8 +414,8 @@
     "severity": "high",
     "score": 9,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 3,
+    "lastSeen": "2026-12-24",
+    "runs": 6,
     "status": "open"
   },
   "briangooding-com:slow-response": {
@@ -413,7 +429,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "briangooding-com:short-meta-description": {
     "key": "briangooding-com:short-meta-description",
@@ -424,8 +441,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "briangooding-com:ux-no-licensing-pathway": {
@@ -439,7 +456,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "briangooding-com:ux-competing-audiences-and-ctas": {
     "key": "briangooding-com:ux-competing-audiences-and-ctas",
@@ -452,7 +470,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "briangooding-com:ux-no-sample-reel-or-playable-proof": {
     "key": "briangooding-com:ux-no-sample-reel-or-playable-proof",
@@ -465,7 +484,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "briangooding-com:ux-no-about-or-contact-trust-signals": {
     "key": "briangooding-com:ux-no-about-or-contact-trust-signals",
@@ -478,7 +498,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "briangooding-com:ux-photo-buying-unclear": {
     "key": "briangooding-com:ux-photo-buying-unclear",
@@ -491,7 +512,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "briangooding-com:ux-mobile-image-sound-pairing": {
     "key": "briangooding-com:ux-mobile-image-sound-pairing",
@@ -504,7 +526,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "briangooding-com:ux-theme-toggle-and-flash-state": {
     "key": "briangooding-com:ux-theme-toggle-and-flash-state",
@@ -517,7 +540,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "briangooding-com:ux-social-share-preview-single-image": {
     "key": "briangooding-com:ux-social-share-preview-single-image",
@@ -530,7 +554,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "another-backpack:title-length": {
     "key": "another-backpack:title-length",
@@ -541,8 +566,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "another-backpack:no-manifest": {
@@ -554,8 +579,8 @@
     "severity": "low",
     "score": 3,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "another-backpack:ux-og-title-wrong-on-home": {
@@ -569,7 +594,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "another-backpack:ux-no-archive-framing": {
     "key": "another-backpack:ux-no-archive-framing",
@@ -582,7 +608,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "another-backpack:ux-nav-geography-only": {
     "key": "another-backpack:ux-nav-geography-only",
@@ -595,7 +622,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "another-backpack:ux-no-cross-site-bridge": {
     "key": "another-backpack:ux-no-cross-site-bridge",
@@ -608,7 +636,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "another-backpack:ux-no-engagement-hooks": {
     "key": "another-backpack:ux-no-engagement-hooks",
@@ -621,7 +650,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "another-backpack:ux-trust-no-author-rights": {
     "key": "another-backpack:ux-trust-no-author-rights",
@@ -634,7 +664,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "another-backpack:ux-mobile-menu-depth": {
     "key": "another-backpack:ux-mobile-menu-depth",
@@ -647,7 +678,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "another-backpack:ux-theme-default-dark-flash": {
     "key": "another-backpack:ux-theme-default-dark-flash",
@@ -660,7 +692,8 @@
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
     "runs": 1,
-    "status": "open"
+    "status": "resolved",
+    "resolvedOn": "2026-12-24"
   },
   "lost-in-nature:proposal:safety-and-land-disclaimer": {
     "key": "lost-in-nature:proposal:safety-and-land-disclaimer",
@@ -681,14 +714,14 @@
     "key": "lost-in-nature:proposal:guided-three-step-scan",
     "kind": "proposal",
     "site": "lost-in-nature",
-    "title": "Replace the scan row with a numbered 3-step flow",
-    "detail": "New users can't tell what to do first: the radius select, category chooser, hint and disabled button all sit on one line. A clear order of steps cuts first-run confusion and frees up the mobile screen.",
+    "title": "Guided 3-step scan (Place, Choose, Scan) with a 'Save for offline' step",
+    "detail": "Find, My location, Radius, 'Choose what to find' and a disabled Scan button compete in one row, and the first step is unclear. Offline saving appears only after a scan and the Offline tab comes last, so users with no signal rarely prepare. A stepper fixes both with one flow.",
     "severity": "high",
     "effort": "m",
     "score": 6.5,
     "firstSeen": "2026-12-22",
-    "lastSeen": "2026-12-22",
-    "runs": 1,
+    "lastSeen": "2026-12-24",
+    "runs": 2,
     "status": "open"
   },
   "lost-in-nature:proposal:offline-first-prompt": {
@@ -942,6 +975,636 @@
     "score": 8,
     "firstSeen": "2026-12-22",
     "lastSeen": "2026-12-22",
+    "runs": 1,
+    "status": "open"
+  },
+  "lost-in-nature:ux-broken-url-not-identifiable-from-excerpt": {
+    "key": "lost-in-nature:ux-broken-url-not-identifiable-from-excerpt",
+    "kind": "finding",
+    "site": "lost-in-nature",
+    "title": "The broken URL cannot be named from the supplied HTML, and the GBIF theory is unconfirmed",
+    "detail": "The excerpt contains no GBIF link and no external hyperlink at all. Every href/src in it is a relative local path: manifest.webmanifest, icons/icon.svg, icons/icon-192.png, vendor/leaflet/leaflet.css and css/styles.css. Any GBIF link must therefore be built in JS or in the truncated part of the page. I can't verify it, so I won't guess. To close this without investigation, search the JS for 'gbif.org' and for the API base (api.gbif.org/v1/occurrence/search). Then request one URL and check the status. Check the relative paths too: on GitHub Pages the project lives under /lost-in-nature/, so any root-relative '/icons/...' or '/api/...' 404s. Also check whether a CORS or offline failure is being reported as a broken link.",
+    "severity": "high",
+    "score": 9,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "lost-in-nature:ux-unlabeled-field-not-in-visible-markup": {
+    "key": "lost-in-nature:ux-unlabeled-field-not-in-visible-markup",
+    "kind": "finding",
+    "site": "lost-in-nature",
+    "title": "No unlabeled field is visible in the excerpt; the 'input-no-label' hit is probably in truncated or generated markup",
+    "detail": "Every visible control has a name. searchInput and filterInput have aria-label, radiusSelect has a label plus aria-label, and sortSelect has aria-label. The legend checkboxes, safeOnly, publicOnly and the 'Name' field (saveName) are wrapped in <label>. The radios are wrapped as well. The likely culprits are fields in the cut-off remainder of the save dialog, or inputs injected by JS, such as per-result checkboxes, the offline-tab controls, or a photo or URL input. To locate it, run axe or Lighthouse in the browser and read the reported selector. Alternatively, run document.querySelectorAll('input,select,textarea') and filter for elements with no .labels.length and no aria-label.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "lost-in-nature:ux-no-foraging-safety-disclaimer": {
+    "key": "lost-in-nature:ux-no-foraging-safety-disclaimer",
+    "kind": "finding",
+    "site": "lost-in-nature",
+    "title": "No visible safety or accuracy warning for a tool that recommends eating wild plants and fungi",
+    "detail": "Nothing in the first screen warns that fungi, plants and insects can be fatal if misidentified. It also doesn't say that water must be treated, or that land-access data may be wrong. A 'Lower-risk only' toggle exists but isn't explained. Add a short first-run notice that must be dismissed, plus a persistent one-line caution on fungi and water results. Cover data sources and confidence, such as 'based on GBIF sightings, not a field ID'. Say who the data comes from and how old it is. This protects users and builds credibility.",
+    "severity": "high",
+    "score": 9,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "lost-in-nature:ux-confusing-scan-flow": {
+    "key": "lost-in-nature:ux-confusing-scan-flow",
+    "kind": "finding",
+    "site": "lost-in-nature",
+    "title": "The scan flow has too many competing controls and the first step is unclear",
+    "detail": "Find, My location, Radius, 'Choose what to find', Scan area (disabled) and a long instruction string sit in one row. 'Choose what to find' overlaps with the tabs and the legend checkboxes, and users won't know what it does. Scan area is disabled with no inline reason beyond a long label. Use a stepper (1 Pick place, 2 Radius, 3 Scan). Make one primary action that enables once a place is set. Merge category selection into one place. Show a clear empty state in the results panel before the first scan.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "lost-in-nature:ux-offline-value-not-surfaced": {
+    "key": "lost-in-nature:ux-offline-value-not-surfaced",
+    "kind": "finding",
+    "site": "lost-in-nature",
+    "title": "The offline promise is buried; the best conversion step happens after a scan",
+    "detail": "Users with no signal need to prepare before they leave. The 'Save for offline' button appears only after an area is scanned, and the Offline tab is last. Add a pre-trip prompt on first load, such as 'Save an area before you lose signal'. Show storage size estimates and an 'Offline ready' state. Make the 'Online' badge more informative, for example 'Offline – 3 saved areas available'. Confirm that the app shell is cached after the first visit and say so.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "lost-in-nature:ux-tab-and-toggle-semantics": {
+    "key": "lost-in-nature:ux-tab-and-toggle-semantics",
+    "kind": "finding",
+    "site": "lost-in-nature",
+    "title": "The tab and unit controls lack state and keyboard semantics",
+    "detail": "The role=tablist nav has no aria-label, and the tabs have no aria-controls or arrow-key handling. The mi/km buttons expose no pressed state (aria-pressed). The netStatus text changes without a live region. The theme-color is fixed at #e8f5e9, so the browser chrome stays light in dark mode. Fix these so screen-reader and keyboard users get the same experience.",
+    "severity": "low",
+    "score": 3,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "lost-in-nature:ux-land-badge-trust-and-legal": {
+    "key": "lost-in-nature:ux-land-badge-trust-and-legal",
+    "kind": "finding",
+    "site": "lost-in-nature",
+    "title": "Public/private land badges imply legal certainty without sources or caveats",
+    "detail": "Foragers need to know if collecting is allowed. Public land often still prohibits harvest, for example in national parks. Label the badge as 'access' rather than 'foraging permitted', and cite the land-ownership data source and its coverage. Link to local rules. 'Unmapped (assume private)' is a good default, so keep it and make it visible on result cards as well as in the legend.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:ux-broken-links-not-identifiable": {
+    "key": "quiet-water-finder:ux-broken-links-not-identifiable",
+    "kind": "finding",
+    "site": "quiet-water-finder",
+    "title": "Broken-link URLs and status codes can't be listed from the supplied data",
+    "detail": "The checker flagged broken-links, but the excerpt has no URLs or status codes, and the page is cut off before the footer and JS. I won't invent three URLs. Pull them from the crawler output, or check the external hrefs the app builds: the per-spot .links (map and land-manager links), data-source links in the intro, and CDN assets (Leaflet CSS/JS, Google Fonts). Show a graceful fallback when a spot link fails, and hide links that can't be resolved.",
+    "severity": "high",
+    "score": 9,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:ux-tag-color-contrast": {
+    "key": "quiet-water-finder:ux-tag-color-contrast",
+    "kind": "finding",
+    "site": "quiet-water-finder",
+    "title": "Colored list tags fail WCAG AA contrast in light mode",
+    "detail": "Tags are 0.7rem text colored with --water (#2677b8), --land (#6c8b36) and --hot (#b8661a) on the --chip background (#e5ece6). Estimated contrast is about 3.1–3.9:1, below the 4.5:1 needed for small text. The tags carry key info such as water type and access, so they are hard to read outdoors on a phone. Use darker tag-specific colors, or dark text with a colored dot or icon. The 0.62rem (~9px) .score span label is also too small.",
+    "severity": "high",
+    "score": 9,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:ux-list-keyboard-semantics-unverified": {
+    "key": "quiet-water-finder:ux-list-keyboard-semantics-unverified",
+    "kind": "finding",
+    "site": "quiet-water-finder",
+    "title": "Ranked list rows may not be operable by keyboard",
+    "detail": ".spot is styled with cursor:pointer and a :focus-visible rule, but the excerpt shows no button or link inside it. Confirm each row has tabindex=0, a button role or inner button, and Enter/Space handlers, and that selecting a row moves focus to the detail panel. A selected state shown only by background color (.sel) also needs aria-current or aria-selected. Rows should not rely on a mouse click handler on an li or div.",
+    "severity": "high",
+    "score": 9,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:ux-map-keyboard-and-color-only": {
+    "key": "quiet-water-finder:ux-map-keyboard-and-color-only",
+    "kind": "finding",
+    "site": "quiet-water-finder",
+    "title": "Map features likely unreachable by keyboard and encoded by color alone",
+    "detail": "Leaflet markers are focusable by default, but SVG polygons and polylines for land and water are not, and the legend separates land, water and hot spots only by color swatches. The list must work as a full keyboard-equivalent alternative. Add a skip link between the map and list, give markers labels (rank and name), and vary shape or pattern in the legend. Note the legend and popups need dark-mode contrast checks over map tiles.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:ux-mobile-search-below-map": {
+    "key": "quiet-water-finder:ux-mobile-search-below-map",
+    "kind": "finding",
+    "site": "quiet-water-finder",
+    "title": "On phones the search sits below a 52vh map",
+    "detail": "The map is ordered first and the sidebar, with search, Near me and filters, comes after it, so the main action starts below the fold. Selecting a list item gives no cue to scroll back to the map. Put a compact search bar above or over the map, add a sticky Map/List toggle, and enlarge the filter checkbox chips and the small 'Search map center' button to at least 44px touch targets.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:ux-empty-state-no-quickstart": {
+    "key": "quiet-water-finder:ux-empty-state-no-quickstart",
+    "kind": "finding",
+    "site": "quiet-water-finder",
+    "title": "First visit needs typing or location permission before showing value",
+    "detail": "The intro is text-heavy, and no results appear until the user searches. Add example regions (one-click presets), a sample result or screenshot, and a short explanation of the score at the top. Add shareable URLs for searches and spots, and Open in Maps or GPX export so a result becomes a field trip plan.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:ux-score-methodology-trust": {
+    "key": "quiet-water-finder:ux-score-methodology-trust",
+    "kind": "finding",
+    "site": "quiet-water-finder",
+    "title": "The 'hidden score' ranks quietness, not insect-photography quality, and access claims are unqualified",
+    "detail": "The score rewards unnamed water, distance from parking, and few iNaturalist records. That conflicts with the promise of aquatic insect habitat, and it may send users to remote or unsafe places. Show the score breakdown for each spot, add habitat signals (still, vegetated, sunny), and add a disclaimer that PAD-US 'open access' can be wrong. Tell users to verify land rules, closures and private inholdings. Show data dates and a way to report bad spots.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:ux-third-party-dependencies-performance": {
+    "key": "quiet-water-finder:ux-third-party-dependencies-performance",
+    "kind": "finding",
+    "site": "quiet-water-finder",
+    "title": "Render-blocking third-party CSS and no integrity or error fallback",
+    "detail": "Google Fonts and Leaflet CSS load from CDNs as render-blocking stylesheets, with no SRI on Leaflet and no crossorigin preconnect to fonts.gstatic.com. The 15-mile search is labeled slow, probably because of live API queries. Self-host or add SRI, preload the fonts, and show progress, a cancel option and clear timeout/retry messages in the role=status area.",
+    "severity": "low",
+    "score": 3,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:ux-broken-assets-not-identifiable": {
+    "key": "briangooding-com:ux-broken-assets-not-identifiable",
+    "kind": "finding",
+    "site": "briangooding-com",
+    "title": "The 5 broken assets can't be named from this data; fix the reporting, not just the assets",
+    "detail": "The excerpt stops inside the inline CSS and contains no failing URLs. The only asset URLs in view are the og:image (/wp-content/uploads/autumn-and-winter-autumns-empathy-800-Brian-Gooding.jpg), the feed links and the Google Fonts hints, and nothing shows that any of them fail. I won't guess five URLs. The crawler or Lighthouse log needs to record, for each broken asset, the URL, the status code, the referring page and the element type (img, audio, link, script). Until it does, 'broken-links' stays a bare count that nobody can act on. Check the og:image first, because a 404 there breaks every social and messaging preview of the site. Then check the audio and image embeds.",
+    "severity": "high",
+    "score": 9,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:ux-ttfb-points-to-origin": {
+    "key": "briangooding-com:ux-ttfb-points-to-origin",
+    "kind": "finding",
+    "site": "briangooding-com",
+    "title": "A 7.5s first response is almost certainly an origin or server problem, not scripts or media",
+    "detail": "Time to first byte is measured before any third-party script or large image is requested, so those cannot cause it. On a WordPress site that points to an uncached PHP render, slow hosting, a cold start, or a heavy plugin or database query. The excerpt shows no caching or CDN evidence. Test by fetching the HTML with curl several times and compare cold and warm responses. Then add full-page caching (server-level or plugin) and put a CDN in front, and check the PHP version and any plugins that run uncached on the home page. Large media and third-party scripts would only hurt later metrics such as LCP and total load, so treat them as a separate issue.",
+    "severity": "high",
+    "score": 9,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:ux-third-party-count-inconsistent": {
+    "key": "briangooding-com:ux-third-party-count-inconsistent",
+    "kind": "finding",
+    "site": "briangooding-com",
+    "title": "Third-party script count (5 vs 6) needs one fixed definition",
+    "detail": "The visible head contains no third-party script tags. It has only a dns-prefetch to fonts.googleapis.com and a preconnect to fonts.gstatic.com, which are resource hints, not scripts. The counts may differ because of whether Google Fonts is counted, whether lazy-loaded YouTube, Patreon or streaming embeds fire in a given run, or whether scripts injected after load are included. Report unique third-party hostnames that serve JavaScript, taken from a full network log after load and scroll. List them by name so the count is verifiable between runs.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:ux-self-host-fonts": {
+    "key": "briangooding-com:ux-self-host-fonts",
+    "kind": "finding",
+    "site": "briangooding-com",
+    "title": "Google Fonts adds a blocking third-party hop and a privacy question",
+    "detail": "The head already reserves two connections (dns-prefetch and preconnect) for Google's font hosts. Self-hosting the font files as WOFF2 with font-display: swap removes the extra DNS and TLS cost and avoids sending visitor IPs to Google, which matters for EU clients and film-industry buyers. It also cuts the third-party count the manager is tracking.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:ux-bloated-inline-css": {
+    "key": "briangooding-com:ux-bloated-inline-css",
+    "kind": "finding",
+    "site": "briangooding-com",
+    "title": "Front-end pages carry WordPress admin and editor CSS",
+    "detail": "The inline wp-block-library and global-styles blocks include admin colour variables, body.admin-color-* rules, gradient presets and a screen-reader block that the front end doesn't use. This adds render-blocking HTML weight to a page that already responds slowly. Dequeue unused block styles and the global-styles output if the theme doesn't need them.",
+    "severity": "low",
+    "score": 3,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:ux-licensing-path-unclear": {
+    "key": "briangooding-com:ux-licensing-path-unclear",
+    "kind": "finding",
+    "site": "briangooding-com",
+    "title": "Verify there is an obvious licensing and commissioning route for film and documentary buyers",
+    "detail": "The structured data and meta describe the offer, but nothing in the visible markup shows a contact, licensing or sync-enquiry path, and the sameAs list is all social and streaming platforms. The primary audience is people who license music, so the home page needs a visible 'License this music' or 'Commission a score' call to action. It should lead to a short enquiry form covering project type, track and budget. Add a licensing terms summary (sync, stems, exclusivity, turnaround) and a downloadable music reel so buyers don't have to hunt across Patreon, YouTube and streaming pages.",
+    "severity": "high",
+    "score": 9,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:ux-schema-and-social-preview": {
+    "key": "briangooding-com:ux-schema-and-social-preview",
+    "kind": "finding",
+    "site": "briangooding-com",
+    "title": "Structured data and social preview are thin for a creative portfolio",
+    "detail": "The JSON-LD has only Person and WebSite. Add a contactPoint or email, a MusicGroup or composer identity, and ImageGallery or MusicRecording entries for key works. The og:image is an 800px file used with summary_large_image, so use a 1200x630 image. Also drop the unneeded Comments feed link.",
+    "severity": "low",
+    "score": 3,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:ux-theme-toggle-system-preference": {
+    "key": "briangooding-com:ux-theme-toggle-system-preference",
+    "kind": "finding",
+    "site": "briangooding-com",
+    "title": "Theme preference ignores the system setting and may flash on load",
+    "detail": "The inline script applies light mode only if localStorage holds 'light'. First-time visitors don't get prefers-color-scheme, which is a problem on mobile and in dark-room viewing of cinematic work. Default to the system setting and test for a flash of the wrong theme. Since this is an image-led site, also check that the toggle is reachable by touch and has an accessible label.",
+    "severity": "low",
+    "score": 3,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "another-backpack:ux-og-title-generic-galleries": {
+    "key": "another-backpack:ux-og-title-generic-galleries",
+    "kind": "finding",
+    "site": "another-backpack",
+    "title": "Homepage og:title is the bare word \"galleries\"",
+    "detail": "Verified in the head: og:title is \"galleries\". It looks like the page template or page-title slug, not a brand or value statement. It also doesn't match the <title> or the WebSite JSON-LD name. Shared links on Facebook, LinkedIn, Slack and similar will show a lowercase one-word headline with no site name. Set it to something like \"Another Backpack: Travel photo essays from 14 countries (2007–2015)\". The Open Graph plugin is probably falling back to the page title, so set an explicit homepage override.",
+    "severity": "high",
+    "score": 9,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "another-backpack:ux-twitter-title-blank": {
+    "key": "another-backpack:ux-twitter-title-blank",
+    "kind": "finding",
+    "site": "another-backpack",
+    "title": "twitter:title contains only an invisible zero-width character",
+    "detail": "The twitter:title content is a zero-width space (\"​\"), so it is effectively empty. Twitter/X cards will show a blank or fallback headline above a large image. This is a separate bug from the og:title issue, probably caused by the same empty title source. Output a real title, or drop the tag so the card falls back to og:title.",
+    "severity": "high",
+    "score": 9,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "another-backpack:ux-og-description-omits-archive-framing": {
+    "key": "another-backpack:ux-og-description-omits-archive-framing",
+    "kind": "finding",
+    "site": "another-backpack",
+    "title": "og:description is fine but doesn't say this is a 2007–2015 archive",
+    "detail": "The og:description reads cleanly, names several countries and is identical to the meta description and twitter:description. That is acceptable. It never mentions that this is a completed archive (2007–2015), the 14 countries or the 4 continents. It also lists only Asia, South America, Europe and the US while the stated scope is 4 continents. Making the date range and scale explicit would set the right expectation for new readers. It would also help visitors arriving from briangooding.com, who may expect current work. Related: og:url omits the trailing slash while the canonical has it, so make them match. og:image is only 800×533 for a summary_large_image card, so supply a 1200×630 image.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "another-backpack:ux-mobile-nested-menu-unmeasured-structure": {
+    "key": "another-backpack:ux-mobile-nested-menu-unmeasured-structure",
+    "kind": "finding",
+    "site": "another-backpack",
+    "title": "Mobile nested menu can't be measured from this excerpt, and the markup suggests tap problems",
+    "detail": "The excerpt cuts off inside the second menu item, so I can't measure tap-target heights, drawer length or scroll behaviour. That needs a real device or viewport test. The markup shows continent items (Asia, Europe and others) that are links and also have child <ul class=\"sub-menu\"> lists. There is no separate expand/collapse button for submenus. On touch, a tap on \"Asia\" either navigates away and the sub-countries are never reached, or it relies on hover/JS that isn't visible. Add a dedicated chevron toggle button with aria-expanded next to each parent, keep the parent link separate, and make each target at least 44px tall. Test the 8-country Asia list in particular for drawer length.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "another-backpack:ux-menu-geography-only": {
+    "key": "another-backpack:ux-menu-geography-only",
+    "kind": "finding",
+    "site": "another-backpack",
+    "title": "Navigation appears to be only a country taxonomy menu",
+    "detail": "The nav is built from the menu \"country_tax_menu\", so primary navigation looks like geography only. Within the visible excerpt there is no sign of About, Search, Latest or a link to briangooding.com. The search action is declared in JSON-LD, but no search field is visible in the header. Readers who want to browse by story, theme or year, or who want to know who made this, have no obvious path. Add About/Contact and a visible search to the menu or header.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "another-backpack:ux-trust-no-authorship-signals": {
+    "key": "another-backpack:ux-trust-no-authorship-signals",
+    "kind": "finding",
+    "site": "another-backpack",
+    "title": "No visible author or archive context, and structured data is minimal",
+    "detail": "The head contains only a WebSite JSON-LD node. There is no Person or Organization author, no sameAs link to briangooding.com, and no stated reason the archive stops in 2015. Visitors who arrive from briangooding.com have no signal that this is the same photographer. First-time readers can't tell whether the site is abandoned or deliberately archival. Add a short archive note and author byline on the homepage, plus Person schema linking both sites.",
+    "severity": "medium",
+    "score": 6,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "another-backpack:ux-conversion-no-engagement-path": {
+    "key": "another-backpack:ux-conversion-no-engagement-path",
+    "kind": "finding",
+    "site": "another-backpack",
+    "title": "No clear next step is evident for readers of a finished archive",
+    "detail": "The only discoverable engagement mechanism in the head is the RSS feed, and the feed is for an archive that no longer updates. Nothing suggests a newsletter, a link to current work on briangooding.com, a print or licensing inquiry, or a featured essay entry point. For a 2007–2015 archive, add a \"Start here\" selection of best essays, and a clear \"current work\" link back to briangooding.com.",
+    "severity": "low",
+    "score": 3,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "another-backpack:ux-wordfence-listener-overhead": {
+    "key": "another-backpack:ux-wordfence-listener-overhead",
+    "kind": "finding",
+    "site": "another-backpack",
+    "title": "Inline Wordfence human-check script attaches many document listeners",
+    "detail": "The inline script registers handlers for 19 events, including mousemove, scroll, mouseover and drag events. Each handler stays attached until the first interaction. It is small but runs on every page and on low-powered mobile devices. The theme also preloads two font files, Inter and Inconsolata, which is worth checking against actual use on a photo-heavy site. If the monospaced font is only used in small accents, drop its preload to protect LCP bandwidth for the hero image.",
+    "severity": "low",
+    "score": 3,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "lost-in-nature:proposal:safety-land-banner": {
+    "key": "lost-in-nature:proposal:safety-land-banner",
+    "kind": "proposal",
+    "site": "lost-in-nature",
+    "title": "First-launch safety and land-access banner with a persistent Safety link",
+    "detail": "The app suggests eating wild plants and fungi, but the first screen has no warning that misidentification can be fatal, that water needs treating, or that land data can be wrong. A short acknowledgement stored locally covers the highest-risk gap and works with no signal.",
+    "severity": "high",
+    "effort": "s",
+    "score": 11,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open",
+    "issue": 10
+  },
+  "lost-in-nature:proposal:land-badge-access-wording": {
+    "key": "lost-in-nature:proposal:land-badge-access-wording",
+    "kind": "proposal",
+    "site": "lost-in-nature",
+    "title": "Relabel land badges as 'Access' with caveats and a data source",
+    "detail": "A 'public' badge can read as 'you may forage here', but many public lands, such as national parks, ban harvesting. Honest wording and a source line reduce legal and safety risk and fit directly into the safety banner work.",
+    "severity": "medium",
+    "effort": "s",
+    "score": 8,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:proposal:photo-quality-score": {
+    "key": "quiet-water-finder:proposal:photo-quality-score",
+    "kind": "proposal",
+    "site": "quiet-water-finder",
+    "title": "Rework score to rank photo quality, not obscurity",
+    "detail": "The current score rewards unnamed water, distance from parking and few iNaturalist records, which pushes users to remote, low-habitat places. Ranking should reward what makes aquatic insects photographable: habitat, shoreline access and observed activity.",
+    "severity": "high",
+    "effort": "m",
+    "score": 6.5,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:proposal:one-tap-first-search": {
+    "key": "quiet-water-finder:proposal:one-tap-first-search",
+    "kind": "proposal",
+    "site": "quiet-water-finder",
+    "title": "One-tap first search with preset regions and a sample result",
+    "detail": "New visitors see no value until they type a place or grant location access, and on phones the search sits below a 52vh map. Presets and a prominent Near me button make the first search a single tap.",
+    "severity": "high",
+    "effort": "s",
+    "score": 11,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:proposal:access-chips-and-accessible-list": {
+    "key": "quiet-water-finder:proposal:access-chips-and-accessible-list",
+    "kind": "proposal",
+    "site": "quiet-water-finder",
+    "title": "Access chips on each result, with a keyboard-operable, contrast-safe list",
+    "detail": "Photographers need to know who manages the land and how far they must walk before committing, and the current list tags fail contrast and may not work by keyboard. A fixed chip set, plus text labels, fixes both trust and accessibility.",
+    "severity": "medium",
+    "effort": "m",
+    "score": 5,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "quiet-water-finder:proposal:fix-fonts-and-share-meta": {
+    "key": "quiet-water-finder:proposal:fix-fonts-and-share-meta",
+    "kind": "proposal",
+    "site": "quiet-water-finder",
+    "title": "Fix the broken font link and add share/SEO metadata",
+    "detail": "A 404 on the Google Fonts URL and missing metadata hurt first paint, search snippets and link previews. These are small fixes that make shared links look credible to photography communities.",
+    "severity": "medium",
+    "effort": "s",
+    "score": 8,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:proposal:three-path-hero": {
+    "key": "briangooding-com:proposal:three-path-hero",
+    "kind": "proposal",
+    "site": "briangooding-com",
+    "title": "Three-path hero: License, Buy, Listen",
+    "detail": "Film makers, photo buyers and Patreon supporters all land on the same page, and nothing in the visible markup routes them. Three clear doors put the licensing route in front of the highest-value audience in one click.",
+    "severity": "high",
+    "effort": "s",
+    "score": 11,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:proposal:licensing-page-quick-listen-reel": {
+    "key": "briangooding-com:proposal:licensing-page-quick-listen-reel",
+    "kind": "proposal",
+    "site": "briangooding-com",
+    "title": "Licensing page with a quick-listen reel",
+    "detail": "Filmmakers decide in seconds, and competitors give them previews, spec lines and a clear next step on one page. A single reel of short clips with mood, tempo and length, plus a pre-filled enquiry button, lets them shortlist without leaving the page.",
+    "severity": "high",
+    "effort": "m",
+    "score": 6.5,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:proposal:licensing-discoverability": {
+    "key": "briangooding-com:proposal:licensing-discoverability",
+    "kind": "proposal",
+    "site": "briangooding-com",
+    "title": "Make licensing findable from nav, search and structured data",
+    "detail": "Even a good licensing page does nothing if buyers can't see it from the header or from search results. The current title is too long, the meta description is short, and the structured data has no contact or composer identity.",
+    "severity": "medium",
+    "effort": "s",
+    "score": 8,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:proposal:fix-broken-assets-and-fonts": {
+    "key": "briangooding-com:proposal:fix-broken-assets-and-fonts",
+    "kind": "proposal",
+    "site": "briangooding-com",
+    "title": "Fix the 404 favicons and self-host fonts",
+    "detail": "The scan reports high-severity 404s on the favicon and icon files and on the Google Fonts hosts. Broken icons and an extra blocking font hop undermine trust on the page where a buyer decides whether to get in touch.",
+    "severity": "medium",
+    "effort": "s",
+    "score": 8,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "briangooding-com:proposal:speed-up-first-response": {
+    "key": "briangooding-com:proposal:speed-up-first-response",
+    "kind": "proposal",
+    "site": "briangooding-com",
+    "title": "Cut the 7.5s first response before the reel goes live",
+    "detail": "A slow time to first byte is an origin or caching problem, and it will make the preview reel feel broken for visitors on first load. Fixing it matters more than any front-end polish.",
+    "severity": "high",
+    "effort": "m",
+    "score": 6.5,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open",
+    "issue": 11
+  },
+  "another-backpack:proposal:fix-share-card-titles": {
+    "key": "another-backpack:proposal:fix-share-card-titles",
+    "kind": "proposal",
+    "site": "another-backpack",
+    "title": "Fix og:title and twitter:title on the homepage",
+    "detail": "The homepage shares as the bare word \"galleries\" on Open Graph and as a blank headline on Twitter/X, so every shared link looks broken. This is the manager's first priority and is a small head-only fix.",
+    "severity": "high",
+    "effort": "s",
+    "score": 11,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open",
+    "issue": 12
+  },
+  "another-backpack:proposal:archive-framing-in-share-description": {
+    "key": "another-backpack:proposal:archive-framing-in-share-description",
+    "kind": "proposal",
+    "site": "another-backpack",
+    "title": "Say \"finished archive, 2007–2015\" in the share description",
+    "detail": "The og, twitter and meta descriptions are identical and never say the archive is complete or give its date range. One sentence sets expectations before the click, and it is a metadata change only.",
+    "severity": "medium",
+    "effort": "s",
+    "score": 8,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "another-backpack:proposal:archive-intro-block": {
+    "key": "another-backpack:proposal:archive-intro-block",
+    "kind": "proposal",
+    "site": "another-backpack",
+    "title": "Add a short archive intro at the top of the homepage",
+    "detail": "Visitors land on galleries with no statement of what the archive is, who made it, or why it stops in 2015. A two-sentence intro with a year list sets tone and makes the timespan visible.",
+    "severity": "high",
+    "effort": "s",
+    "score": 11,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "another-backpack:proposal:briangooding-bridge-banner": {
+    "key": "another-backpack:proposal:briangooding-bridge-banner",
+    "kind": "proposal",
+    "site": "another-backpack",
+    "title": "Add a bridge to briangooding.com on the homepage and essay pages",
+    "detail": "Readers arriving from briangooding.com have no clear way back, and nothing says which site is current. A slim banner with one button and a matching footer link fixes this without touching the nav.",
+    "severity": "high",
+    "effort": "s",
+    "score": 11,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
+    "runs": 1,
+    "status": "open"
+  },
+  "another-backpack:proposal:about-this-archive-page": {
+    "key": "another-backpack:proposal:about-this-archive-page",
+    "kind": "proposal",
+    "site": "another-backpack",
+    "title": "Publish an \"About this archive\" page with authorship markup",
+    "detail": "There is no author signal, no explanation for why the archive stops in 2015, and no sameAs link to the main site. One short page plus Person JSON-LD builds trust and gives the intro and banner a place to link.",
+    "severity": "medium",
+    "effort": "m",
+    "score": 5,
+    "firstSeen": "2026-12-24",
+    "lastSeen": "2026-12-24",
     "runs": 1,
     "status": "open"
   }
